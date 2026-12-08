@@ -59,7 +59,7 @@ function matchingMetadata(metadata, payment) {
     metadata?.attempt_id === payment.attemptId && metadata?.phase === payment.phase;
 }
 
-export function createStripeCheckoutProvider({ secretKey, webhookSecret, fetchImpl = globalThis.fetch } = {}) {
+export function createStripeCheckoutProvider({ secretKey, webhookSecret, fetchImpl = globalThis.fetch, clock = () => new Date() } = {}) {
   const key = typeof secretKey === 'string' ? secretKey.trim() : '';
   if (!/^[sr]k_(test|live)_[A-Za-z0-9]+$/.test(key)) return null;
   const live = key.includes('_live_');
@@ -128,13 +128,16 @@ export function createStripeCheckoutProvider({ secretKey, webhookSecret, fetchIm
   }
 
   async function create(options) {
-    const { method, customerEmail, returnUrl, cancelUrl } = options;
+    const { method, customerEmail, returnUrl, cancelUrl, expiresAt } = options;
     const payment = expectedPayment(options);
     const type = methodTypes.get(method);
     if (!type) throw new StripeCheckoutError('Choose an available checkout method.', 400);
     const success = callbackUrl(returnUrl);
     const back = callbackUrl(cancelUrl);
     if (success.origin !== back.origin) throw new StripeCheckoutError('The checkout return addresses do not match.');
+    if (expiresAt !== undefined && (!Number.isSafeInteger(expiresAt) || expiresAt * 1000 - clock().getTime() < 30 * 60 * 1000)) {
+      throw new StripeCheckoutError('There is not enough time left before the quote expires to open this checkout.', 409);
+    }
 
     const form = new URLSearchParams({
       mode: 'payment',
@@ -151,6 +154,7 @@ export function createStripeCheckoutProvider({ secretKey, webhookSecret, fetchIm
       'payment_intent_data[capture_method]': 'automatic',
     });
     if (customerEmail) form.set('customer_email', customerEmail);
+    if (expiresAt !== undefined) form.set('expires_at', String(expiresAt));
     const association = { order_id: payment.orderId, attempt_id: payment.attemptId, phase: payment.phase };
     for (const [field, value] of Object.entries(association)) {
       form.set(`metadata[${field}]`, value);
@@ -161,7 +165,8 @@ export function createStripeCheckoutProvider({ secretKey, webhookSecret, fetchIm
     sessionPath(session.id);
     assertSession(session, session.id, payment);
     const url = safeHttpsUrl(session.url, 'checkout.stripe.com', '/c/pay/');
-    if (session.status !== 'open' || !url || new URL(url).pathname !== `/c/pay/${session.id}`) {
+    if (session.status !== 'open' || !url || new URL(url).pathname !== `/c/pay/${session.id}` ||
+      (expiresAt !== undefined && session.expires_at !== expiresAt)) {
       throw new StripeCheckoutError('Stripe could not start this checkout.');
     }
     return { reference: session.id, url };
@@ -243,5 +248,5 @@ export function createStripeCheckoutProvider({ secretKey, webhookSecret, fetchIm
     return readWebhook({ signature, rawBody: Buffer.concat(chunks, length) });
   }
 
-  return { methods: [...methodTypes.keys()], supportsAmount, create, settle, cancel, webhook };
+  return { methods: [...methodTypes.keys()], supportsAmount, minimumDepositWindowMs: 32 * 60 * 1000, create, settle, cancel, webhook };
 }

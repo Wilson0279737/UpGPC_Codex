@@ -9,17 +9,14 @@ import { initialDraft, readBuildDraft, saveBuildDraft, type BuilderDraft } from 
 import BuilderParts, { builderFieldClass } from '../custom-build/BuilderParts';
 import { buildFeeCents, categories, formatMoney, getCompatibilityIssues, getPart, presets, type CategoryId } from '../custom-build/catalog';
 import { getAccount } from '../custom-build/customerAccount';
+import { useGpuPrices, type GpuPrices } from '../custom-build/gpuPrices';
 
 const primaryButton = `${buttonBaseClass} ${buttonSizeClasses.md} ${buttonToneClasses.primary}`;
 const secondaryButton = `${buttonBaseClass} ${buttonSizeClasses.md} ${buttonToneClasses.secondary}`;
 const panel = 'rounded-2xl border border-purple-200/25 bg-slate-950/50 p-4 shadow-lg sm:p-5';
 
-const presetEstimates = presets.map((preset) => ({
-  ...preset,
-  estimate: buildFeeCents + Object.values(preset.selection).reduce((total, partId) => total + (getPart(partId)?.estimateCents ?? 0), 0),
-}));
-
-type EstimateLine = { category: CategoryId; label: string; model: string; estimateCents?: number };
+type SelectedPart = { category: CategoryId; label: string; model: string; specialOrder?: boolean; estimate?: GpuPrices[string] };
+const checkedTime = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' });
 
 function CustomBuildHero() {
   return (
@@ -57,35 +54,33 @@ function CustomBuildHero() {
   );
 }
 
-type BuildEstimateProps = {
-  rows: EstimateLine[];
-  estimate: number;
-};
-
-function BuildEstimate({ rows, estimate }: BuildEstimateProps) {
-  const partialEstimate = rows.length !== categories.length || rows.some((row) => row.estimateCents === undefined);
+function BuildPricing({ rows }: { rows: SelectedPart[] }) {
 
   return (
     <section className={panel} aria-labelledby="build-estimate-heading">
-      <h2 id="build-estimate-heading" className="text-xl font-bold text-white">Your estimated build</h2>
-      <p className="mt-1 text-sm leading-relaxed text-purple-100">The shop confirms current prices, exact parts, and tax in your quote.</p>
+      <h2 id="build-estimate-heading" className="text-xl font-bold text-white">Build pricing</h2>
+      <p className="mt-1 text-sm leading-relaxed text-purple-100">We check current part costs and availability, then send your itemized total in USD. You’ll see the full price before paying.</p>
       <dl className="mt-4 space-y-2.5 text-sm">
         {rows.map((row) => (
           <div key={row.category} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
             <dt className="break-words text-purple-100">{row.label}</dt>
-            <dd className="font-medium text-white">{row.estimateCents === undefined ? 'Quoted separately' : formatMoney(row.estimateCents)}</dd>
+            <dd className="text-right font-medium text-white">
+              {row.estimate ? (
+                <>
+                  {formatMoney(row.estimate.priceCents)} est.
+                  <time dateTime={row.estimate.checkedAt} className="block text-xs font-normal text-purple-100">
+                    Checked {checkedTime.format(Date.parse(row.estimate.checkedAt))}
+                  </time>
+                </>
+              ) : 'Included in quote'}
+            </dd>
           </div>
         ))}
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
           <dt className="text-purple-100">Assembly &amp; testing</dt>
           <dd className="font-medium text-white">{formatMoney(buildFeeCents)}</dd>
         </div>
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t border-purple-200/25 pt-3">
-          <dt className="font-semibold text-purple-50">{partialEstimate ? 'Estimated priced items' : 'Estimated subtotal'}</dt>
-          <dd className="text-right text-xl font-bold text-white"><output>{formatMoney(estimate)}</output></dd>
-        </div>
       </dl>
-      <p className="mt-2 text-xs leading-relaxed text-purple-100">{partialEstimate ? 'Unpriced parts, tax, and shipping will be added in your quote.' : 'Before tax and any shipping charges.'} Prices in USD.</p>
     </section>
   );
 }
@@ -98,7 +93,7 @@ const fulfillmentMethods = [
 type BuildRequestProps = {
   draft: BuilderDraft;
   updateDraft: (changes: Partial<BuilderDraft>) => void;
-  rows: EstimateLine[];
+  rows: SelectedPart[];
   issues: string[];
 };
 
@@ -144,7 +139,7 @@ function BuildRequest({ draft, updateDraft, rows, issues }: BuildRequestProps) {
       country: draft.fulfillment === 'shipping' ? draft.country : 'US',
       postalCode: draft.fulfillment === 'shipping' ? draft.postalCode.trim() : '',
       allowTestedParts: draft.allowTestedParts,
-      parts: rows.map((row) => ({ category: row.category, model: row.model, specialOrder: row.estimateCents === undefined })),
+      parts: rows.map((row) => ({ category: row.category, model: row.model, specialOrder: row.specialOrder === true })),
     };
     const fingerprint = JSON.stringify(details);
     submissionInProgress.current = true;
@@ -274,18 +269,18 @@ function BuildRequest({ draft, updateDraft, rows, issues }: BuildRequestProps) {
 export default function CustomBuildPage() {
   const [draft, setDraft] = useState(initialDraft);
   const [hydrated, setHydrated] = useState(false);
+  const gpuPrices = useGpuPrices();
 
   useEffect(() => { setDraft(readBuildDraft()); setHydrated(true); }, []);
   useEffect(() => { if (hydrated) saveBuildDraft(draft); }, [draft, hydrated]);
 
   const issues = getCompatibilityIssues(draft.selection);
-  const rows = categories.flatMap(({ id, label }): EstimateLine[] => {
+  const rows = categories.flatMap(({ id, label }): SelectedPart[] => {
     const specialModel = draft.specialParts[id];
-    if (specialModel) return [{ category: id, label, model: specialModel }];
+    if (specialModel) return [{ category: id, label, model: specialModel, specialOrder: true }];
     const part = getPart(draft.selection[id]);
-    return part ? [{ category: id, label, model: part.name, estimateCents: part.estimateCents }] : [];
+    return part ? [{ category: id, label, model: part.name, estimate: id === 'gpu' ? gpuPrices[part.id] : undefined }] : [];
   });
-  const pricedSubtotal = buildFeeCents + rows.reduce((total, row) => total + (row.estimateCents ?? 0), 0);
 
   function updateDraft(changes: Partial<BuilderDraft>) {
     setDraft((previous) => ({ ...previous, ...changes }));
@@ -320,7 +315,7 @@ export default function CustomBuildPage() {
             </div>
             <p className="mt-1 text-sm leading-relaxed text-purple-100">Pick the performance you want and customize any part below.</p>
             <div className="mt-4 grid gap-2.5 sm:grid-cols-3">
-              {presetEstimates.map((preset) => {
+              {presets.map((preset) => {
                 const selected = draft.presetId === preset.id;
                 return (
                   <button
@@ -332,23 +327,19 @@ export default function CustomBuildPage() {
                   >
                     <span className="flex w-full items-start justify-between gap-1.5 font-bold leading-tight text-white">{preset.name}{selected && <CheckCircle2 className="h-4 w-4 shrink-0 text-purple-200" aria-hidden="true" />}</span>
                     <span className="mt-1.5 block text-sm leading-relaxed text-purple-100">{preset.summary}</span>
-                    <span className="mt-auto pt-3 text-sm font-bold text-white">Est. {formatMoney(preset.estimate)}</span>
                   </button>
                 );
               })}
             </div>
           </section>
           <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-purple-200/25 bg-slate-950/45 px-3.5 py-2.5 lg:hidden">
-            <div>
-              <p className="text-xs text-purple-100">Estimate so far</p>
-              <p className="font-bold text-white">{formatMoney(pricedSubtotal)}</p>
-            </div>
-            <a href="#build-estimate-heading" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-purple-50 underline underline-offset-4">View estimate <ArrowDown className="h-4 w-4" aria-hidden="true" /></a>
+            <p className="text-sm font-semibold text-purple-100">{formatMoney(buildFeeCents)} build fee</p>
+            <a href="#build-estimate-heading" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-purple-50 underline underline-offset-4">View pricing <ArrowDown className="h-4 w-4" aria-hidden="true" /></a>
           </div>
-          <BuilderParts draft={draft} issues={issues} onPartChange={setPart} />
+          <BuilderParts draft={draft} issues={issues} gpuPrices={gpuPrices} onPartChange={setPart} />
         </div>
-        <aside className="space-y-4" aria-label="Build estimate and order request">
-          <BuildEstimate rows={rows} estimate={pricedSubtotal} />
+        <aside className="space-y-4" aria-label="Build pricing and order request">
+          <BuildPricing rows={rows} />
           <BuildRequest draft={draft} updateDraft={updateDraft} rows={rows} issues={issues} />
           <section className={panel} aria-labelledby="build-next-heading">
             <h2 id="build-next-heading" className="text-lg font-bold text-white">What happens next?</h2>

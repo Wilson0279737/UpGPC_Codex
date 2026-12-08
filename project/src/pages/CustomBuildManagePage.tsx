@@ -105,19 +105,50 @@ function OrderActions({ order, busy, save, setError }: { order: BuildOrder; busy
     </section>
   );
 
-  if (order.status === 'accepted') return (
+  if (order.status === 'accepted') {
+    const quoteCurrent = order.pricingVerified && Date.parse(order.quote?.payByAt ?? '') > Date.now();
+    return (
     <section className={sheetClass} aria-label="Deposit payment">
       <h2 className="text-xl font-semibold">Deposit payment</h2>
-      <p className="mt-2 text-sm text-purple-100">Use a hosted invoice for the quote’s deposit. Check the amount and confirm the transaction in your payment dashboard before starting.</p>
-      <form className="mt-4 grid gap-3" onSubmit={event => submit(event, form => ({ action: 'depositLink', url: String(form.get('url')) }))}>
-        <OrderField label="Hosted deposit link"><input className={inputClass} name="url" type="url" defaultValue={order.depositLink} required disabled={disabled} /></OrderField>
-        <button className={`${secondaryButton} w-fit`} disabled={disabled}>Save deposit link</button>
-      </form>
-      <form className="mt-4 grid gap-3 border-t border-purple-300/25 pt-4" onSubmit={event => submit(event, form => ({ action: 'confirmDeposit', receiptUrl: String(form.get('receiptUrl')).trim() || undefined }))}>
+      {quoteCurrent ? (
+        <form className="mt-4 grid gap-3" onSubmit={event => submit(event, form => ({
+          action: 'depositLink', url: String(form.get('url')),
+          depositLinkExpiresOnTime: form.has('onTime'), previousDepositLinkVoided: form.has('retiredLink'),
+        }))}>
+          <OrderField label="Hosted deposit link"><input className={inputClass} name="url" type="url" required disabled={disabled} /></OrderField>
+          <label className="flex items-start gap-2 text-sm text-purple-100">
+            <input type="checkbox" name="onTime" required disabled={disabled} className="mt-1" />
+            I verified the link charges the quoted deposit and expires by the quote deadline.
+          </label>
+          {order.depositLink && <label className="flex items-start gap-2 text-sm text-purple-100">
+            <input type="checkbox" name="retiredLink" required disabled={disabled} className="mt-1" />
+            The previous link is unpaid and expired or voided at the provider.
+          </label>}
+          <button className={`${secondaryButton} w-fit`} disabled={disabled}>Save deposit link</button>
+        </form>
+      ) : <p className="mt-2 text-sm text-purple-100">Verify any previous payment in your dashboard. For a new payment, publish a refreshed quote.</p>}
+      {order.pricingVerified && order.depositLink && <form className="mt-4 grid gap-3 border-t border-purple-300/25 pt-4" onSubmit={event => submit(event, form => ({ action: 'confirmDeposit', receiptUrl: String(form.get('receiptUrl')).trim() || undefined }))}>
+        <p className="text-sm text-purple-100">Confirm after checking the amount, order, and transaction time in the payment dashboard.</p>
         <OrderField label="Processor receipt link (optional)"><input className={inputClass} type="url" name="receiptUrl" disabled={disabled} /></OrderField>
         <button type="submit" className={`${primaryButton} w-fit`} disabled={disabled}>Confirm deposit received</button>
-      </form>
+      </form>}
     </section>
+    );
+  }
+
+  if ((order.status === 'deposit_paid' || order.status === 'ready') && !order.pricingVerified && order.quote) return (
+    <form className={sheetClass} aria-label="Verify prior quote costs" onSubmit={event => submit(event, form => ({
+      action: 'verifyQuoteCosts', costsVerified: true,
+      landedCostCents: form.getAll('landedCost').map(value => Math.round(Number(value) * 100)),
+    }))}>
+      <h2 className="text-xl font-semibold">Verify costs for the prior quote</h2>
+      <p className="mt-2 text-sm text-purple-100">Record the actual landed costs for the agreed parts before collecting the balance. The customer’s accepted prices stay fixed.</p>
+      <fieldset disabled={disabled} className="mt-4 grid gap-3">
+        {order.quote.parts.map((part, index) => <OrderField key={index} label={part.model + ' landed cost ($)'}><input name="landedCost" className={inputClass} type="number" min="0" step="0.01" required /></OrderField>)}
+        <label className="flex items-start gap-2 text-sm text-purple-100"><input type="checkbox" required className="mt-1" /> I verified these costs for the exact parts reserved for this order.</label>
+        <button type="submit" className={`${primaryButton} w-fit`}>Verify costs</button>
+      </fieldset>
+    </form>
   );
 
   if (order.status === 'deposit_paid') return (
@@ -205,6 +236,13 @@ function StaffOrder({ order, orderLink, busy, save, setError }: {
         </div>}
       </section>
       {editableQuote && <QuoteEditor key={order.quote?.version ?? 'draft'} order={order} busy={busy} onSave={action => void save(action)} />}
+      {order.status === 'accepted' && !activeCheckout && !order.depositPaidAt && (
+        <details className="rounded-xl border border-purple-200/25 p-3">
+          <summary className="mb-3 cursor-pointer font-semibold">Replace unpaid quote</summary>
+          <p className="mb-3 text-sm text-purple-100">A refreshed price requires the customer’s approval again. Confirm any previous invoice is unpaid and expired or voided before publishing.</p>
+          <QuoteEditor key={order.quote?.version ?? 'draft'} order={order} busy={busy} onSave={action => void save(action)} />
+        </details>
+      )}
       {order.staffCheckout && <CheckoutPayments payments={order.staffCheckout} />}
       <OrderActions key={order.status} order={order} busy={busy} save={save} setError={setError} />
       {order.quote && <QuoteSummary quote={order.quote} fulfillment={request.fulfillment} />}

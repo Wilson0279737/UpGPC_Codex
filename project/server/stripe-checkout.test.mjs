@@ -74,6 +74,23 @@ test('Stripe checkout accepts only its hosted URL and a session matching the int
   await assert.rejects(provider.create(options), /does not match/);
 });
 
+test('Stripe deposit sessions honor the selected cutoff and reject an insufficient payment window', async () => {
+  const now = 1_785_000_000;
+  const expiresAt = now + 3600;
+  let providerExpiry = expiresAt;
+  let calls = 0;
+  const provider = createStripeCheckoutProvider({ secretKey, clock: () => new Date(now * 1000), fetchImpl: async (_url, request) => {
+    calls += 1;
+    assert.equal(request.body.get('expires_at'), String(expiresAt));
+    return Response.json({ ...created, expires_at: providerExpiry });
+  } });
+  assert.deepEqual(await provider.create({ ...payment, ...callback, method: 'card-wallet', expiresAt }), { reference, url: checkoutUrl });
+  await assert.rejects(provider.create({ ...payment, ...callback, method: 'card-wallet', expiresAt: now + 180 }), /not enough time/);
+  assert.equal(calls, 1);
+  providerExpiry += 1;
+  await assert.rejects(provider.create({ ...payment, ...callback, method: 'card-wallet', expiresAt }), /could not start/);
+});
+
 test('settlement verifies captured funds, rejects mismatches, and only unlocks terminal unpaid sessions', async () => {
   let data = paid;
   const provider = createStripeCheckoutProvider({ secretKey, fetchImpl: async address => {

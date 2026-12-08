@@ -2,6 +2,7 @@ import { Check, ChevronDown, Cpu, Search, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
 import { categories, formatMoney, getOptions, getPart, parts, type CategoryId, type Selection } from './catalog';
 import type { BuilderDraft } from './BuilderDraft';
+import type { GpuPrices } from './gpuPrices';
 
 export const builderFieldClass = 'min-h-12 w-full rounded-xl border border-purple-200/35 bg-slate-950/60 px-3.5 py-2 text-white placeholder:text-purple-200/65';
 
@@ -9,20 +10,21 @@ type PartPickerProps = {
   category: CategoryId;
   label: string;
   selection: Selection;
+  gpuPrices: GpuPrices;
   customModel?: string;
   onSelect: (partId: string) => void;
   onSpecialOrder: (model: string) => void;
   onClear: () => void;
 };
 
-function PartPicker({ category, label, selection, customModel, onSelect, onSpecialOrder, onClear }: PartPickerProps) {
+function PartPicker({ category, label, selection, gpuPrices, customModel, onSelect, onSpecialOrder, onClear }: PartPickerProps) {
   const prefix = useId();
   const [search, setSearch] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [requestedModel, setRequestedModel] = useState(customModel ?? '');
   const [modelError, setModelError] = useState('');
   const compatible = getOptions(category, selection);
-  const currentPart = getPart(selection[category]);
+  const currentPrice = category === 'gpu' ? gpuPrices[selection.gpu ?? '']?.priceCents : undefined;
   const searchTerm = search.trim().toLowerCase();
   const matches = compatible.filter((part) => part.name.toLowerCase().includes(searchTerm));
   const visibleMatches = showAll || searchTerm ? matches : matches.slice(0, 3);
@@ -62,7 +64,8 @@ function PartPicker({ category, label, selection, customModel, onSelect, onSpeci
         <div className="mt-3 grid gap-2">
           {visibleMatches.map((part) => {
             const selected = selection[category] === part.id;
-            const difference = currentPart ? part.estimateCents - currentPart.estimateCents : undefined;
+            const price = category === 'gpu' ? gpuPrices[part.id]?.priceCents : undefined;
+            const difference = currentPrice !== undefined && price !== undefined ? price - currentPrice : undefined;
             return (
               <button
                 key={part.id}
@@ -76,7 +79,7 @@ function PartPicker({ category, label, selection, customModel, onSelect, onSpeci
                   <span className="mt-1 block text-sm leading-relaxed text-purple-100">{part.summary}</span>
                 </span>
                 <span className="text-right text-sm font-semibold text-purple-50">
-                  {formatMoney(part.estimateCents)}
+                  {price !== undefined ? `${formatMoney(price)} est.` : 'Quote price'}
                   {selected && <span className="mt-1 flex items-center justify-end gap-1 text-xs text-purple-100"><Check className="h-3.5 w-3.5" aria-hidden="true" /> Selected</span>}
                   {!selected && difference !== undefined && <span className="mt-1 block text-xs text-purple-100">{difference === 0 ? 'Same price' : `${difference > 0 ? '+' : '−'}${formatMoney(Math.abs(difference))} vs. current`}</span>}
                 </span>
@@ -129,10 +132,11 @@ function PartPicker({ category, label, selection, customModel, onSelect, onSpeci
 type BuilderPartsProps = {
   draft: BuilderDraft;
   issues: string[];
+  gpuPrices: GpuPrices;
   onPartChange: (category: CategoryId, value?: { partId: string } | { model: string }) => void;
 };
 
-export default function BuilderParts({ draft, issues, onPartChange }: BuilderPartsProps) {
+export default function BuilderParts({ draft, issues, gpuPrices, onPartChange }: BuilderPartsProps) {
   const [openCategory, setOpenCategory] = useState<CategoryId>();
 
   return (
@@ -147,6 +151,7 @@ export default function BuilderParts({ draft, issues, onPartChange }: BuilderPar
         {categories.map(({ id, label }) => {
           const part = getPart(draft.selection[id]);
           const customModel = draft.specialParts[id];
+          const estimate = id === 'gpu' && part ? gpuPrices[part.id] : undefined;
           const isOpen = openCategory === id;
           return (
             <div key={id} className="rounded-2xl border border-purple-200/25 bg-slate-950/40">
@@ -162,7 +167,7 @@ export default function BuilderParts({ draft, issues, onPartChange }: BuilderPar
                   <span className="mt-1 block break-words text-sm font-semibold text-white sm:text-base">{customModel ?? part?.name ?? 'Let the shop choose'}</span>
                 </span>
                 <span className="flex items-center gap-2 text-right text-xs font-semibold text-purple-100 sm:gap-3 sm:text-sm">
-                  {part ? formatMoney(part.estimateCents) : customModel ? 'Needs quote' : 'Choose'}
+                  {estimate ? formatMoney(estimate.priceCents) : part || customModel ? 'Quote price' : 'Choose'}
                   <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
                 </span>
               </button>
@@ -172,6 +177,7 @@ export default function BuilderParts({ draft, issues, onPartChange }: BuilderPar
                     category={id}
                     label={label}
                     selection={draft.selection}
+                    gpuPrices={gpuPrices}
                     customModel={customModel}
                     onSelect={(partId) => onPartChange(id, { partId })}
                     onSpecialOrder={(model) => onPartChange(id, { model })}

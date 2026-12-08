@@ -1,12 +1,11 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
-import { isSameOriginRequest, privateResponseHeaders, verifyGuestOrderAccess } from './custom-build.mjs';
+import { isSameOriginRequest, privateResponseHeaders, quoteHasCurrentPricing, quoteHasVerifiedPricing, verifyGuestOrderAccess } from './custom-build.mjs';
 
 const currency = 'USD';
 const phaseStatus = { deposit: 'accepted', balance: 'ready' };
 const paidStatus = { deposit: 'deposit_paid', balance: 'paid' };
 const receiptHosts = new Set(['pay.stripe.com', 'paypal.com', 'www.paypal.com', 'www.sandbox.paypal.com', 'pay.ipospays.com']);
 const idPattern = /^[a-f\d]{24}$/;
-const dateFormat = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'America/Detroit' });
 
 class CheckoutError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -34,11 +33,6 @@ async function readAction(request) {
     chunks.push(value);
   }
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { fail(400, 'Send a valid payment request.'); }
-}
-
-function dateInMichigan(now) {
-  const fields = Object.fromEntries(dateFormat.formatToParts(now).map(({ type, value }) => [type, value]));
-  return `${fields.year}-${fields.month}-${fields.day}`;
 }
 
 function getPhase(order) {
@@ -73,13 +67,23 @@ export function createCheckoutHandler({ store, providers, origin, accessSecret, 
     const phase = getPhase(order);
     if (!phase || order.request.fulfillment !== 'pickup') return { phase: null, methods: [] };
     const attempt = order.checkoutAttempts?.[phase];
-    if (phase === 'deposit' && !attempt && order.quote.expiresOn < dateInMichigan(clock())) fail(409, 'The quote has expired. Ask the shop for an updated quote.');
-    const cents = amountFor(order, phase);
-    const methods = Object.values(providers).flatMap(provider => provider.methods.filter(method => {
-      return (!provider.supportsAmount || provider.supportsAmount(cents)) && (!attempt || attempt.state === 'retry' || attempt.method === method);
-    }).map(id => ({ id, ...(id === 'venmo' ? { venmoClient: provider.venmoClient } : {}) })));
+    const now = clock();
+    const pricingExpired = phase === 'deposit' && !quoteHasCurrentPricing(order.quote, now);
+    const priceNeedsReview = !quoteHasVerifiedPricing(order.quote);
     const canCancel = attempt?.state === 'open' && typeof providerFor(attempt.method)?.cancel === 'function';
-    return { phase, amountCents: cents, methods, attempt: attempt?.state !== 'retry' ? attemptView(attempt, canCancel) : null, test };
+    const cents = amountFor(order, phase);
+    if (pricingExpired || priceNeedsReview) {
+      if (!attempt || ['paid', 'retry'].includes(attempt.state)) fail(409, 'Your quote needs a price update. Contact the shop before paying.');
+      return { phase, amountCents: cents, methods: [], attempt: attemptView({ ...attempt, url: undefined }, canCancel), pricingExpired: true, test };
+    }
+    const timeLeft = Date.parse(order.quote.payByAt) - now.getTime();
+    const methods = Object.values(providers).flatMap(provider => provider.methods.filter(method => {
+      const mayOpen = phase !== 'deposit' || timeLeft >= (provider.minimumDepositWindowMs ?? 0);
+      return (!provider.supportsAmount || provider.supportsAmount(cents)) &&
+        (attempt?.state === 'open' ? attempt.method === method : mayOpen && (!attempt || attempt.state === 'retry' || attempt.method === method));
+    }).map(id => ({ id, ...(id === 'venmo' ? { venmoClient: provider.venmoClient } : {}) })));
+    return { phase, amountCents: cents, methods, attempt: attempt?.state !== 'retry' ? attemptView(attempt, canCancel) : null, test,
+      ...(phase === 'deposit' ? { payByAt: order.quote.payByAt } : {}) };
   }
 
   function providerInput(order, attempt) {
@@ -91,7 +95,13 @@ export function createCheckoutHandler({ store, providers, origin, accessSecret, 
     cancel.searchParams.set('result', 'cancel');
     return { method: attempt.method, orderId: order.id, attemptId: attempt.id, phase: attempt.phase, amountCents: attempt.amountCents,
       currency, customerEmail: order.request.email, fulfillment: order.request.fulfillment, country: order.request.country,
-      postalCode: order.request.postalCode, returnUrl: result.href, cancelUrl: cancel.href, reference: attempt.reference };
+      postalCode: order.request.postalCode, returnUrl: result.href, cancelUrl: cancel.href, reference: attempt.reference,
+      ...(attempt.phase === 'deposit' ? {
+        payByAt: order.quote.payByAt,
+        expiresAt: Math.floor(Math.min(Date.parse(order.quote.payByAt), Date.parse(attempt.startedAt) + 2 * 60 * 60 * 1000) / 1000),
+        allowCapture: quoteHasCurrentPricing(order.quote, clock()),
+      } : { allowCapture: quoteHasVerifiedPricing(order.quote) }),
+    };
   }
 
   async function authorize(request, id) {
@@ -114,7 +124,7 @@ export function createCheckoutHandler({ store, providers, origin, accessSecret, 
     let attempt = order.checkoutAttempts?.[phase];
     if (attempt?.reference && attempt.state !== 'retry') return json(info);
     if (!attempt || attempt.state === 'retry') {
-      if (phase === 'deposit' && order.quote.expiresOn < dateInMichigan(clock())) fail(409, 'The quote has expired. Ask the shop for an updated quote.');
+      if (phase === 'deposit' && !quoteHasCurrentPricing(order.quote, clock())) fail(409, 'The quote has expired. Ask the shop for an updated quote.');
       const prior = attempt;
       attempt = { id: randomUUID(), method, phase, amountCents: info.amountCents, quoteVersion: order.quote.version, state: 'starting', startedAt: clock().toISOString() };
       if (prior) order.checkoutHistory = [...(order.checkoutHistory ?? []), { id: prior.id, phase, method: prior.method, reference: prior.reference, state: prior.state }].slice(-20);
@@ -143,6 +153,11 @@ export function createCheckoutHandler({ store, providers, origin, accessSecret, 
     if (!attempt || attempt.id !== expectedId) fail(404, 'This checkout session is no longer available.');
     if (attempt.state === 'paid') return { status: 'paid' };
     if (attempt.state === 'retry') return { status: 'retry' };
+    if (attempt.state === 'starting' && !attempt.reference && phase === 'deposit' && !quoteHasCurrentPricing(order.quote, clock())) {
+      attempt.state = 'retry';
+      if (!await store.putOrder(order, etag)) fail(409, 'Checkout changed. Check the payment again.');
+      return { status: 'retry' };
+    }
     if (attempt.state !== 'open' || !attempt.reference) return { status: 'pending' };
     if (getPhase(order) !== phase || order.quote.version !== attempt.quoteVersion || amountFor(order, phase) !== attempt.amountCents) {
       fail(409, 'This order changed. Contact the shop before paying again.');

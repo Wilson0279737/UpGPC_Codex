@@ -1,7 +1,9 @@
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import pricing from '../shared/custom-build-pricing.json' with { type: 'json' };
 import terms from '../shared/custom-build-terms.json' with { type: 'json' };
 
 const { buildFeeCents } = terms;
+const { minimumMarkupPercent } = pricing;
 const termsDigest = createHash('sha256').update(JSON.stringify(terms.sections)).digest('hex');
 const photoByteLimit = 2 * 1024 * 1024;
 const orderBodyLimit = 32 * 1024;
@@ -14,6 +16,9 @@ const uuidPattern = /^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]
 const idPattern = /^[a-f\d]{24}$/;
 const authPattern = /^Bearer ([^\s]{1,256})$/i;
 const michiganDate = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'America/Detroit' });
+const michiganOffset = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Detroit', timeZoneName: 'shortOffset' });
+const pricingVersion = 1;
+const maxPricingAge = 48 * 60 * 60 * 1000;
 export const privateResponseHeaders = {
   'Cache-Control': 'private, no-store, max-age=0',
   'Netlify-CDN-Cache-Control': 'no-store',
@@ -71,6 +76,57 @@ function readDate(value, label) {
 function today(now) {
   const parts = Object.fromEntries(michiganDate.formatToParts(now).map(({ type, value }) => [type, value]));
   return `${parts.year}-${parts.month.padStart(2, '0')}-${parts.day.padStart(2, '0')}`;
+}
+
+function nextDate(date) {
+  const day = new Date(`${date}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + 1);
+  return day;
+}
+
+function paymentDeadline(expiresOn) {
+  const day = nextDate(expiresOn);
+  // UTC midnight still falls on the previous evening in Michigan, before a possible DST shift.
+  const offset = michiganOffset.formatToParts(day).find(part => part.type === 'timeZoneName').value;
+  return new Date(day.getTime() - Number(offset.slice(3)) * 60 * 60 * 1000).toISOString();
+}
+
+function minimumPartPrice(cost) {
+  const markup = Math.floor(cost / 100) * minimumMarkupPercent + Math.ceil((cost % 100) * minimumMarkupPercent / 100);
+  return Math.max(1, cost + markup);
+}
+
+export function quoteHasVerifiedPricing(quote) {
+  if (quote?.pricingVersion !== pricingVersion || !Number.isFinite(Date.parse(quote.costVerifiedOn)) ||
+    !Number.isFinite(Date.parse(quote.payByAt)) || !Array.isArray(quote.parts) || !quote.parts.length ||
+    ![quote.buildFeeCents, quote.shippingCents, quote.taxCents].every(cents => Number.isSafeInteger(cents) && cents >= 0)) return false;
+  const total = quote.parts.reduce((sum, part) => sum + part.priceCents, quote.buildFeeCents + quote.shippingCents + quote.taxCents);
+  return Number.isSafeInteger(total) && total === quote.totalCents && Number.isSafeInteger(quote.depositCents) &&
+    quote.depositCents > 0 && quote.depositCents < total &&
+    quote.parts.every(part => Number.isSafeInteger(part.landedCostCents) && part.landedCostCents >= 0 &&
+      Number.isSafeInteger(part.priceCents) && part.priceCents >= minimumPartPrice(part.landedCostCents));
+}
+
+function hasAcceptedQuote(order) {
+  return Boolean(order.quote && order.acceptedAt && order.acceptedQuoteVersion === order.quote.version);
+}
+
+export function quoteHasCurrentPricing(quote, now) {
+  return quoteHasVerifiedPricing(quote) && Number.isFinite(+now) && +now < Date.parse(quote.payByAt);
+}
+
+function requireCostAttestation(verified) {
+  if (verified !== true) {
+    fail('Confirm the exact parts are available and secured at the entered landed costs through the quote expiration.', 422);
+  }
+}
+
+function withLandedCost(part, value, index) {
+  const landedCostCents = readCents(value, `Landed cost for part ${index + 1}`);
+  if (part.priceCents < minimumPartPrice(landedCostCents)) {
+    fail(`Selling price for part ${index + 1} must be at least ${minimumMarkupPercent}% above its landed cost.`, 422);
+  }
+  return { ...part, landedCostCents };
 }
 
 export function isSameOriginRequest(request, { requireProof = false } = {}) {
@@ -141,16 +197,19 @@ function readRequest(body) {
     notes: readText(body.notes, 'Notes', 2000, true) };
 }
 
-function readQuote(value, request, currentDate) {
+function readQuote(value, request, now) {
   const draft = plainObject(value, 'Quote');
+  const currentDate = today(now);
+  requireCostAttestation(draft.costsVerified);
   if (!Array.isArray(draft.parts) || !draft.parts.length || draft.parts.length > 16) fail('Enter the exact parts in the quote.');
-  const parts = draft.parts.map((entry) => {
+  const parts = draft.parts.map((entry, index) => {
     const part = plainObject(entry, 'Quoted part');
     if (!quoteCategories.has(part.category)) fail('Select the category of each quoted part.');
     if (!partConditions.has(part.condition)) fail('Choose a condition for each quoted part.');
     if (part.condition !== 'new' && !request.allowTestedParts) fail('This customer requested new parts.');
-    return { category: part.category, model: readText(part.model, 'Quoted part model', 160), condition: part.condition,
+    const publicPart = { category: part.category, model: readText(part.model, 'Quoted part model', 160), condition: part.condition,
       priceCents: readCents(part.priceCents, 'Part price', 1) };
+    return withLandedCost(publicPart, part.landedCostCents, index);
   });
   const shippingCents = readCents(draft.shippingCents, 'Shipping price', request.fulfillment === 'shipping' ? 1 : 0);
   if (request.fulfillment === 'pickup' && shippingCents !== 0) fail('Pickup orders have no shipping charge.');
@@ -162,8 +221,13 @@ function readQuote(value, request, currentDate) {
   const expiresOn = readDate(draft.expiresOn, 'quote expiration date');
   const readyBy = readDate(draft.readyBy, 'fulfillment date');
   if (expiresOn < currentDate || readyBy < expiresOn) fail('Use a current expiration date and a fulfillment date on or after it.');
+  if (expiresOn > nextDate(currentDate).toISOString().slice(0, 10)) {
+    fail('Set quote expiration for today or tomorrow in Michigan, while your parts and prices are secured.', 422);
+  }
+  const payByAt = new Date(Math.min(Date.parse(paymentDeadline(expiresOn)), now.getTime() + maxPricingAge)).toISOString();
   return { version: randomUUID(), parts, buildFeeCents, shippingCents, taxCents, depositCents, totalCents,
-    expiresOn, readyBy, notes: readText(draft.notes, 'Quote notes', 2000, true) };
+    expiresOn, payByAt, readyBy, notes: readText(draft.notes, 'Quote notes', 2000, true),
+    pricingVersion, costVerifiedOn: currentDate };
 }
 
 function allowedHostedLink(value, allowedHosts) {
@@ -202,6 +266,10 @@ function hostedLink(value, allowedHosts) {
   const result = allowedHostedLink(entered, allowedHosts);
   if (!result) fail('Use a secure link from the shop’s approved payment provider.');
   return result;
+}
+
+function requireDepositDeadline(expiresOnTime) {
+  if (expiresOnTime !== true) fail('Confirm that the provider will expire the payment link by the quote deadline.', 422);
 }
 
 function readPhoto(body) {
@@ -250,18 +318,22 @@ export function verifyGuestOrderAccess(order, token, secret, now = new Date()) {
     now.getTime() < guestLinkExpiry(order) && sameSecret(token, guestAccessToken(order, secret.trim())));
 }
 
-function serializeOrder(order, admin, hosts) {
+function serializeOrder(order, admin, hosts, now = new Date()) {
   const {
     id, createdAt, updatedAt, status, acceptedAt, acceptedQuoteVersion, acceptedTerms, termsVersion,
     depositPaidAt, balancePaidAt, testSummary, tracking, pickupDetails, closedReason,
   } = order;
   const { name, email, fulfillment, country, postalCode, allowTestedParts, parts, notes } = order.request;
   const request = { name, email, fulfillment, country, postalCode, allowTestedParts, parts, notes };
+  const pricingVerified = quoteHasVerifiedPricing(order.quote);
+  const acceptedPricing = pricingVerified && hasAcceptedQuote(order);
   let quote;
   if (order.quote) {
-    const { version, parts, buildFeeCents, shippingCents, taxCents, depositCents, totalCents, expiresOn, readyBy, notes,
-      termsVersion, termsSections } = order.quote;
-    quote = { version, parts, buildFeeCents, shippingCents, taxCents, depositCents, totalCents, expiresOn, readyBy, notes, termsVersion, termsSections };
+    const { version, parts, buildFeeCents, shippingCents, taxCents, depositCents, totalCents, expiresOn, payByAt, readyBy, notes,
+      termsVersion, termsSections, costVerifiedOn } = order.quote;
+    const visibleParts = admin ? parts : parts.map(({ category, model, condition, priceCents }) => ({ category, model, condition, priceCents }));
+    quote = { version, parts: visibleParts, buildFeeCents, shippingCents, taxCents, depositCents, totalCents, expiresOn, payByAt, readyBy,
+      notes, termsVersion, termsSections, ...(admin ? { costVerifiedOn } : {}) };
   }
   const photosAreVisible = admin || ['ready', 'paid', 'completed'].includes(status);
   const expires = guestLinkExpiry(order);
@@ -274,11 +346,11 @@ function serializeOrder(order, admin, hosts) {
     }),
   );
   return {
-    id, createdAt, updatedAt, status, request, quote, acceptedAt, acceptedQuoteVersion, acceptedTerms, termsVersion,
+    id, createdAt, updatedAt, status, request, quote, pricingVerified, acceptedAt, acceptedQuoteVersion, acceptedTerms, termsVersion,
     depositPaidAt, balancePaidAt, testSummary, tracking, pickupDetails, closedReason,
     photos: photosAreVisible ? order.photos.map(({ id, name }) => ({ id, name })) : [],
-    ...(admin || status === 'accepted' ? { depositLink: allowedHostedLink(order.depositLink, hosts) } : {}),
-    ...(admin || status === 'ready' ? { balanceLink: allowedHostedLink(order.balanceLink, hosts) } : {}),
+    ...(admin || (status === 'accepted' && acceptedPricing && quoteHasCurrentPricing(order.quote, now)) ? { depositLink: allowedHostedLink(order.depositLink, hosts) } : {}),
+    ...(admin || (status === 'ready' && acceptedPricing) ? { balanceLink: allowedHostedLink(order.balanceLink, hosts) } : {}),
     ...(depositPaidAt ? { depositReceiptLink: allowedHostedLink(order.depositReceiptLink, hosts) } : {}),
     ...(balancePaidAt ? { balanceReceiptLink: allowedHostedLink(order.balanceReceiptLink, hosts) } : {}),
     ...(admin ? { accountLinked: Boolean(order.customerAccountId) } : {}),
@@ -306,7 +378,7 @@ export function createBuildHandler({
   const staff = readList(staffIds);
   const destinations = approvedShippingCountries(shippingCountries);
   const offersManagedCheckout = order => managedCheckout && order.request.fulfillment === 'pickup';
-  const visibleOrder = (order, admin) => ({ ...serializeOrder(order, admin, hosts), managedCheckout: offersManagedCheckout(order) });
+  const visibleOrder = (order, admin) => ({ ...serializeOrder(order, admin, hosts, clock()), managedCheckout: offersManagedCheckout(order) });
 
   async function submit(request, customer) {
     const body = await readBody(request, orderBodyLimit);
@@ -346,10 +418,14 @@ export function createBuildHandler({
         fail('Review and accept the current quote and order terms.', 409);
       }
       if (order.acceptedQuoteVersion === body.quoteVersion && order.termsVersion === terms.version) {
+        if (order.status === 'accepted' && !quoteHasCurrentPricing(order.quote, now)) {
+          fail('The shop needs to verify the current parts and prices before taking payment.', 409);
+        }
         return json({ order: visibleOrder(order, admin) });
       }
       requireStatus(order, 'quoted');
       if (order.quote.expiresOn < today(now)) fail('This quote expired. Contact the shop for an updated quote.', 409);
+      if (!quoteHasCurrentPricing(order.quote, now)) fail('The shop needs to verify the current parts and prices before you can accept this quote.', 409);
       allowQuoteDestination(order.request, destinations);
       if (order.quote.termsVersion !== terms.version || order.quote.termsDigest !== termsDigest) {
         fail('The order terms have changed. Contact the shop for an updated quote.', 409);
@@ -363,24 +439,64 @@ export function createBuildHandler({
       if (!admin) fail('This action is reserved for the shop.', 403);
       switch (body.action) {
         case 'quote':
-          requireStatus(order, 'requested', 'quoted');
+          requireStatus(order, 'requested', 'quoted', 'accepted');
+          if (hasOpenCheckout(order, 'deposit')) fail('Verify or expire the online deposit checkout before replacing the quote.', 409);
+          if (order.depositLink && body.previousDepositLinkVoided !== true) {
+            fail('Verify the previous deposit link is retired and unpaid in the provider dashboard before replacing this quote.', 409);
+          }
           allowQuoteDestination(order.request, destinations);
           order.quote = {
-            ...readQuote(body.quote, order.request, today(now)),
+            ...readQuote(body.quote, order.request, now),
             termsVersion: terms.version, termsSections: terms.sections, termsDigest,
           };
           if (order.request.fulfillment === 'shipping' && order.request.country !== 'US' && !order.quote.notes) {
             fail('Add a quote note covering duties, taxes, and shipment coverage for this destination.');
           }
-          delete order.depositLink;
-          if (body.depositLink) order.depositLink = hostedLink(body.depositLink, hosts);
+          if (body.depositLink) {
+            requireDepositDeadline(body.depositLinkExpiresOnTime);
+            const link = hostedLink(body.depositLink, hosts);
+            if (link === order.depositLink) fail('Create a new provider link for the revised quote.', 409);
+            order.depositLink = link;
+          } else {
+            delete order.depositLink;
+          }
+          delete order.acceptedAt;
+          delete order.acceptedQuoteVersion;
+          delete order.acceptedTerms;
+          delete order.termsVersion;
           order.status = 'quoted';
           break;
-        case 'depositLink':
+        case 'depositLink': {
           requireStatus(order, 'quoted', 'accepted');
+          if (!quoteHasCurrentPricing(order.quote, now)) fail('Publish a new quote with confirmed prices before sharing a deposit link.', 409);
           if (hasOpenCheckout(order, 'deposit')) fail('An online deposit is in progress. Verify it before replacing the payment link.', 409);
-          order.depositLink = hostedLink(body.url, hosts);
+          const link = hostedLink(body.url, hosts);
+          if (link === order.depositLink && body.previousDepositLinkVoided !== true) return json({ order: visibleOrder(order, admin) });
+          if (order.depositLink && body.previousDepositLinkVoided !== true) {
+            fail('Verify the previous deposit link is retired and unpaid in the provider dashboard before replacing it.', 409);
+          }
+          if (link === order.depositLink) fail('Create a new provider link for the quote.', 409);
+          requireDepositDeadline(body.depositLinkExpiresOnTime);
+          order.depositLink = link;
           break;
+        }
+        case 'verifyQuoteCosts': {
+          requireStatus(order, 'deposit_paid', 'ready');
+          if (!order.depositPaidAt || !hasAcceptedQuote(order) ||
+            quoteHasVerifiedPricing(order.quote) || hasOpenCheckout(order, 'balance')) {
+            fail('This order is unavailable for cost verification. Check its quote and active payments.', 409);
+          }
+          requireCostAttestation(body.costsVerified);
+          if (!Array.isArray(body.landedCostCents) || body.landedCostCents.length !== order.quote.parts.length) {
+            fail('Enter the landed cost for each already accepted part.');
+          }
+          const parts = order.quote.parts.map((part, index) => withLandedCost(part, body.landedCostCents[index], index));
+          const expiresOn = readDate(order.quote.expiresOn, 'quote expiration date');
+          const verified = { ...order.quote, parts, pricingVersion, costVerifiedOn: today(now), payByAt: paymentDeadline(expiresOn) };
+          if (!quoteHasVerifiedPricing(verified)) fail('The accepted quote total could not be verified.', 409);
+          order.quote = verified;
+          break;
+        }
         case 'renewGuestLink':
           if (order.customerAccountId) fail('This order uses account access.', 409);
           order.guestLinkVersion = randomUUID();
@@ -388,6 +504,7 @@ export function createBuildHandler({
           break;
         case 'confirmDeposit':
           requireStatus(order, 'accepted');
+          if (!hasAcceptedQuote(order) || !quoteHasVerifiedPricing(order.quote)) fail('Verify the quote and reconcile any payment with the processor before starting this build.', 409);
           if (hasOpenCheckout(order, 'deposit')) fail('An online deposit is in progress. Verify it through checkout.', 409);
           if (!order.depositLink) fail('Add the hosted deposit payment link first.', 409);
           order.status = 'deposit_paid';
@@ -407,6 +524,7 @@ export function createBuildHandler({
         }
         case 'ready':
           requireStatus(order, 'deposit_paid');
+          if (!hasAcceptedQuote(order) || !quoteHasVerifiedPricing(order.quote)) fail('Verify the accepted parts and landed costs before opening balance payment.', 409);
           if (!order.photos.length) fail('Upload a photo before marking the build ready.', 409);
           order.testSummary = readText(body.testSummary, 'Test summary', 2000);
           if (order.request.fulfillment === 'shipping' || body.balanceLink) order.balanceLink = hostedLink(body.balanceLink, hosts);
@@ -417,6 +535,7 @@ export function createBuildHandler({
           break;
         case 'confirmBalance':
           requireStatus(order, 'ready');
+          if (!hasAcceptedQuote(order) || !quoteHasVerifiedPricing(order.quote)) fail('Verify the accepted parts and landed costs before confirming the balance.', 409);
           if (hasOpenCheckout(order, 'balance')) fail('An online balance payment is in progress. Verify it through checkout.', 409);
           order.status = 'paid';
           order.balancePaidAt = now.toISOString();

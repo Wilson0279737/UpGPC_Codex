@@ -140,7 +140,7 @@ function webhookHeaders(headers, environment) {
 }
 
 export function createPayPalCheckoutProvider({
-  clientId, clientSecret, environment = 'sandbox', merchantId, webhookId, enableVenmo = false, fetchImpl = globalThis.fetch,
+  clientId, clientSecret, environment = 'sandbox', merchantId, webhookId, enableVenmo = false, fetchImpl = globalThis.fetch, clock = () => new Date(),
 } = {}) {
   const hosts = Object.hasOwn(paypalHosts, environment) ? paypalHosts[environment] : null;
   if (!clientId || !clientSecret || !hosts || (merchantId && !merchantIdPattern.test(merchantId))) return null;
@@ -226,6 +226,7 @@ export function createPayPalCheckoutProvider({
       throw new PayPalError();
     }
     if (order.status === 'COMPLETED' || unit.payments?.captures?.length > 0) return settlementStatus(unit, expected);
+    if (payment.allowCapture === false || (payment.payByAt && Date.parse(payment.payByAt) <= clock().getTime())) return { status: 'pending' };
 
     try {
       await request(`${orderPath}/capture`, {

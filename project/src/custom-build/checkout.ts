@@ -8,6 +8,8 @@ export type CheckoutInfo = {
   amountCents?: number;
   methods: { id: CheckoutMethod; venmoClient?: { clientId: string; environment: 'sandbox' | 'live' } }[];
   attempt?: CheckoutAttempt | null;
+  pricingExpired?: boolean;
+  payByAt?: string;
   test?: boolean;
 };
 

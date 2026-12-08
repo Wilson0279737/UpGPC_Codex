@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { MapPin, Package, ShieldCheck } from 'lucide-react';
-import { conditionLabels, formatDate, type BuildOrder, type BuildQuote, type TermsSection } from './api';
+import { conditionLabels, formatDate, formatQuoteDeadline, type BuildOrder, type BuildQuote, type TermsSection } from './api';
 import { formatMoney } from './catalog';
 import { categoryLabel, sheetClass } from './orderStyles';
 import terms from '../../shared/custom-build-terms.json';
@@ -21,7 +21,7 @@ export function QuoteSummary({ quote, fulfillment }: { quote: BuildQuote; fulfil
       <p className="mt-2 text-sm text-purple-100">
         {fulfillment === 'pickup' ? 'Pickup-ready date' : 'Ships by'} <strong className="text-white">{formatDate(quote.readyBy)}</strong>
         <span className="mx-2 text-purple-300/70" aria-hidden="true">·</span>
-        Quote expires {formatDate(quote.expiresOn)}
+        Quote expires {formatQuoteDeadline(quote)}
       </p>
       <dl className="mt-5 divide-y divide-purple-300/15">
         {quote.parts.map((part, index) => (

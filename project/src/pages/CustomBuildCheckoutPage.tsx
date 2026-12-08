@@ -34,6 +34,8 @@ export default function CustomBuildCheckoutPage() {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [status, setStatus] = useState<CheckoutStatus>();
+  const [clock, setClock] = useState(Date.now);
+  const deadline = Date.parse(checkout?.payByAt ?? '');
   const returnState = useRef('');
   const returnStarted = useRef(false);
   const paymentLock = useRef(false);
@@ -68,6 +70,13 @@ export default function CustomBuildCheckoutPage() {
     });
     return () => controller.abort();
   }, [access]);
+
+  useEffect(() => {
+    if (!Number.isFinite(deadline)) return;
+    setClock(Date.now());
+    const timer = window.setTimeout(() => setClock(Date.now()), Math.max(0, deadline - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [deadline]);
 
   async function start(method: CheckoutMethod) {
     if (!access || paymentLock.current) throw new Error('Wait for checkout to finish loading.');
@@ -124,6 +133,7 @@ export default function CustomBuildCheckoutPage() {
 
   const backToOrder = access?.token ? privateOrderPath(access.id, access.token) : access ? `/custom-build/order?id=${access.id}` : '/account/orders';
   const attempt = checkout?.attempt;
+  const pricingExpired = checkout?.pricingExpired || (Number.isFinite(deadline) && deadline <= Math.max(clock, Date.now()));
 
   return (
     <main id="main-content" className="mx-auto max-w-3xl px-4 pb-16 pt-10 sm:px-6 sm:pt-16">
@@ -146,8 +156,9 @@ export default function CustomBuildCheckoutPage() {
             <p className="text-2xl font-bold">{formatMoney(checkout.amountCents ?? 0)} <span className="text-sm text-purple-100">USD</span></p>
           </div>
           {checkout.test && <p className="mt-3 text-sm font-semibold text-purple-100">Sandbox checkout</p>}
+          {pricingExpired && <p className="mt-3 text-sm text-purple-100" role="status">Your quote needs a price update. If you already paid, verify the payment below.</p>}
           <div className="mt-4 grid gap-3">
-            {checkout.methods.map(method => method.id === 'venmo' ? method.venmoClient && (
+            {!pricingExpired && checkout.methods.map(method => method.id === 'venmo' ? method.venmoClient && (
               <VenmoCheckout key={method.id} {...method.venmoClient} disabled={busy}
                 reference={attempt?.method === 'venmo' ? attempt.reference : undefined}
                 start={() => start('venmo')} approve={reference => verify(reference)} />
@@ -158,13 +169,13 @@ export default function CustomBuildCheckoutPage() {
                 ) : <button type="button" className={`${button} w-full justify-start sm:w-auto`} onClick={() => void start(method.id).catch(() => undefined)} disabled={busy}><CreditCard className="h-5 w-5" aria-hidden="true" /> {labels[method.id]}</button>}
               </div>
             ))}
-            {checkout.methods.length === 0 && <p className="text-sm text-purple-100">Contact the shop to arrange payment for this order.</p>}
+            {!pricingExpired && checkout.methods.length === 0 && <p className="text-sm text-purple-100">Contact the shop to arrange payment for this order.</p>}
           </div>
-          {attempt?.reference && <div className="mt-4 border-t border-purple-300/20 pt-4">
-            {attempt.url && <p className="text-sm text-purple-100">The payment page opens in a new tab. Keep this page open to check your payment.</p>}
+          {attempt && (attempt.reference || pricingExpired) && <div className="mt-4 border-t border-purple-300/20 pt-4">
+            {attempt.url && !pricingExpired && <p className="text-sm text-purple-100">The payment page opens in a new tab. Keep this page open to check your payment.</p>}
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" className={secondary} disabled={busy} onClick={() => void verify()}>{busy ? 'Checking…' : 'Verify payment'}</button>
-              {attempt.canCancel && <button type="button" className={secondary} disabled={busy} onClick={() => void verify(undefined, true)}>Close checkout and switch method</button>}
+              {attempt.canCancel && <button type="button" className={secondary} disabled={busy} onClick={() => void verify(undefined, true)}>{pricingExpired ? 'Close checkout' : 'Close checkout and switch method'}</button>}
             </div>
           </div>}
         </section>

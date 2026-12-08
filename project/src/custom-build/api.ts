@@ -3,6 +3,7 @@ import type { CheckoutMethod } from './checkout';
 export type BuildStatus = 'requested' | 'quoted' | 'accepted' | 'deposit_paid' | 'ready' | 'paid' | 'completed' | 'closed';
 export type Fulfillment = 'pickup' | 'shipping';
 export type Condition = 'new' | 'open-box' | 'tested-used';
+type QuotedPart = { category: string; model: string; condition: Condition; priceCents: number };
 
 export type BuildRequest = {
   name: string;
@@ -16,7 +17,8 @@ export type BuildRequest = {
 };
 
 export type QuoteDraft = {
-  parts: { category: string; model: string; condition: Condition; priceCents: number }[];
+  parts: (QuotedPart & { landedCostCents: number })[];
+  costsVerified: true;
   shippingCents: number;
   taxCents: number;
   depositCents: number;
@@ -25,7 +27,16 @@ export type QuoteDraft = {
   notes?: string;
 };
 
-export type BuildQuote = QuoteDraft & { version: string; termsVersion?: string; termsSections?: TermsSection[]; buildFeeCents: number; totalCents: number };
+export type BuildQuote = Omit<QuoteDraft, 'parts' | 'costsVerified'> & {
+  version: string;
+  parts: (QuotedPart & { landedCostCents?: number })[];
+  termsVersion?: string;
+  termsSections?: TermsSection[];
+  buildFeeCents: number;
+  totalCents: number;
+  costVerifiedOn?: string;
+  payByAt?: string;
+};
 export type BuildPhoto = { id: string; name: string };
 export type TermsSection = { title: string; text: string };
 export type StaffCheckoutPayment = {
@@ -51,6 +62,7 @@ export type BuildOrder = {
   guestLinkExpiresAt?: string;
   accountLinked?: boolean;
   managedCheckout?: boolean;
+  pricingVerified?: boolean;
   staffCheckout?: Partial<Record<'deposit' | 'balance', StaffCheckoutPayment>>;
   termsVersion?: string;
   acceptedTerms?: TermsSection[];
@@ -65,9 +77,10 @@ export type OrderSummary = Pick<BuildOrder, 'id' | 'createdAt' | 'updatedAt' | '
   Pick<BuildRequest, 'name' | 'email' | 'fulfillment'>;
 
 export type OrderAction =
-  | { action: 'quote'; quote: QuoteDraft; depositLink?: string }
+  | { action: 'quote'; quote: QuoteDraft; depositLink?: string; depositLinkExpiresOnTime?: boolean; previousDepositLinkVoided?: boolean }
   | { action: 'accept'; termsAccepted: true; quoteVersion: string; termsVersion: string }
-  | { action: 'depositLink'; url: string }
+  | { action: 'depositLink'; url: string; depositLinkExpiresOnTime?: boolean; previousDepositLinkVoided?: boolean }
+  | { action: 'verifyQuoteCosts'; landedCostCents: number[]; costsVerified: true }
   | { action: 'confirmDeposit'; receiptUrl?: string }
   | { action: 'uploadPhoto'; name: string; data: string }
   | { action: 'ready'; testSummary: string; balanceLink?: string; pickupDetails?: string }
@@ -99,10 +112,20 @@ export function splitOrderLink(hash: string) {
   return match ? { id: match[1], token: match[2] } : null;
 }
 
-export function quoteHasExpired(expiresOn: string) {
-  const dateFormat = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'America/Detroit' });
-  const parts = Object.fromEntries(dateFormat.formatToParts(new Date()).map(({ type, value }) => [type, value]));
-  return expiresOn < `${parts.year}-${parts.month}-${parts.day}`;
+const michiganDate = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'America/Detroit' });
+
+export function quoteDateRange(now = new Date()) {
+  const parts = Object.fromEntries(michiganDate.formatToParts(now).map(({ type, value }) => [type, value]));
+  const today = [parts.year, parts.month, parts.day].join('-');
+  const nextDay = new Date(Date.parse(today) + 86400000).toISOString().slice(0, 10);
+  return { today, nextDay };
+}
+
+export function formatQuoteDeadline(quote: Pick<BuildQuote, 'payByAt' | 'expiresOn'>) {
+  const deadline = Date.parse(quote.payByAt ?? '');
+  return Number.isFinite(deadline) ? new Intl.DateTimeFormat('en-US', {
+    month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short', timeZone: 'America/Detroit',
+  }).format(deadline) : formatDate(quote.expiresOn);
 }
 
 export function formatDate(date: string) {

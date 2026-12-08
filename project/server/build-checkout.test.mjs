@@ -34,13 +34,16 @@ function fixture() {
   const settleCalls = [];
   const results = new Map();
   const store = createMemoryBuildStore();
-  const clock = () => new Date(time);
+  let currentTime = time;
+  const clock = () => new Date(currentTime);
+  const setTime = value => { currentTime = value; };
   const getCustomer = async request => {
     const id = request.headers.get('x-test-customer');
     return id ? { id, email: buyerEmail } : null;
   };
   const provider = methods => ({
     methods,
+    ...(methods.includes('card-wallet') ? { minimumDepositWindowMs: 32 * 60 * 1000 } : {}),
     async create(input) {
       createCalls.push(input);
       return { reference: `processor-${input.attemptId}`, url: `https://payment.example.test/${input.attemptId}` };
@@ -84,9 +87,10 @@ function fixture() {
     const submitted = await buildCall({ method: 'POST', body: request, customer });
     assert.equal(submitted.status, 201);
     const { orderId: id, accessToken: token } = await submitted.json();
-    const published = await admin(id, { action: 'quote', depositLink, quote: {
-      parts: [{ category: 'gpu', model: 'Test GPU', condition: 'tested-used', priceCents: 120_000 }],
-      shippingCents: fulfillment === 'shipping' ? 4500 : 0, taxCents: 2500, depositCents: 40_000, expiresOn: '2026-12-09', readyBy: '2026-12-14',
+    const published = await admin(id, { action: 'quote', depositLink, depositLinkExpiresOnTime: true, quote: {
+      costsVerified: true,
+      parts: [{ category: 'gpu', model: 'Test GPU', condition: 'tested-used', priceCents: 120_000, landedCostCents: 110_000 }],
+      shippingCents: fulfillment === 'shipping' ? 4500 : 0, taxCents: 2500, depositCents: 40_000, expiresOn: '2026-12-08', readyBy: '2026-12-14',
     } });
     assert.equal(published.status, 200);
     const { order } = await published.json();
@@ -97,7 +101,7 @@ function fixture() {
     return access;
   }
 
-  return { createCalls, settleCalls, results, buildCall, checkoutCall, admin, submitCheckout, acceptOrder, webhook };
+  return { createCalls, settleCalls, results, buildCall, checkoutCall, admin, submitCheckout, acceptOrder, webhook, setTime };
 }
 
 test('guest checkout charges the accepted amounts and marks each phase paid only after provider confirmation', async () => {
@@ -107,7 +111,7 @@ test('guest checkout charges the accepted amounts and marks each phase paid only
   assert.equal(initial.status, 200);
   assert.match(initial.headers.get('cache-control'), /no-store/);
   assert.deepEqual(await initial.json(), { phase: 'deposit', amountCents: 40_000,
-    methods: [{ id: 'card-wallet' }, { id: 'cash-app' }, { id: 'paypal' }], attempt: null, test: false });
+    methods: [{ id: 'card-wallet' }, { id: 'cash-app' }, { id: 'paypal' }], attempt: null, test: false, payByAt: '2026-12-09T05:00:00.000Z' });
 
   const opening = await submitCheckout(access, { action: 'start', method: 'card-wallet', amountCents: 1, currency: 'EUR' });
   assert.equal(opening.status, 200);
@@ -116,6 +120,7 @@ test('guest checkout charges the accepted amounts and marks each phase paid only
   const [depositCall] = createCalls;
   assert.deepEqual([depositCall.orderId, depositCall.phase, depositCall.currency, depositCall.amountCents], [access.id, 'deposit', 'USD', 40_000]);
   assert.equal(depositCall.customerEmail, buyerEmail);
+  assert.equal(depositCall.expiresAt, Date.parse('2026-12-07T18:00:00Z') / 1000);
   const verify = { action: 'verify', attemptId: deposit.id };
   assert.equal((await submitCheckout({ id: access.id }, verify)).status, 404);
   assert.equal((await submitCheckout(access, verify, { Origin: 'https://other.example.test' })).status, 403);
@@ -157,6 +162,33 @@ test('guest checkout charges the accepted amounts and marks each phase paid only
   assert.equal(paid.status, 'paid');
   assert.equal(paid.balancePaidAt, time);
   assert.deepEqual(await (await checkoutCall(access)).json(), { phase: null, methods: [] });
+});
+
+test('an expired price blocks new payment but lets the authorized customer verify an existing charge', async () => {
+  const { setTime, acceptOrder, checkoutCall, submitCheckout, createCalls, settleCalls, results, admin } = fixture();
+  const access = await acceptOrder();
+  const other = await acceptOrder();
+  setTime('2026-12-09T04:48:00.000Z');
+  assert.deepEqual((await (await checkoutCall(access)).json()).methods, [{ id: 'paypal' }]);
+  assert.equal((await submitCheckout(access, { action: 'start', method: 'card-wallet' })).status, 409);
+  const { attempt } = await (await submitCheckout(access, { action: 'start', method: 'paypal' })).json();
+  setTime('2026-12-09T05:00:00.000Z');
+  const expired = await (await checkoutCall(access)).json();
+  assert.equal(expired.pricingExpired, true);
+  assert.equal(expired.attempt.reference, attempt.reference);
+  assert.equal(expired.attempt.url, undefined);
+  assert.deepEqual(expired.methods, []);
+  assert.equal((await checkoutCall(other)).status, 409);
+  assert.equal((await submitCheckout(other, { action: 'start', method: 'paypal' })).status, 409);
+  assert.equal(createCalls.length, 1);
+  assert.deepEqual(await (await submitCheckout(access, { action: 'verify', attemptId: attempt.id })).json(), { status: 'pending' });
+  assert.equal(settleCalls[0].allowCapture, false);
+  results.set(attempt.reference, { status: 'paid', paidAt: '2026-12-09T04:59:00.000Z' });
+  assert.deepEqual(await (await submitCheckout(access, { action: 'verify', attemptId: attempt.id })).json(), { status: 'paid' });
+  assert.equal((await admin(access.id, { action: 'uploadPhoto', name: 'Build photo', data: photo })).status, 200);
+  assert.equal((await admin(access.id, { action: 'ready', testSummary: 'Tests passed.' })).status, 200);
+  assert.equal((await submitCheckout(access, { action: 'start', method: 'card-wallet' })).status, 200);
+  assert.equal(createCalls[1].allowCapture, true);
 });
 
 test('an exact-order Mega Payments link excludes managed checkout for the same payment', async () => {

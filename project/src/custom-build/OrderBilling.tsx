@@ -2,7 +2,7 @@ import { Download, FileText, Printer } from 'lucide-react';
 import ActionLink from '../components/ui/ActionLink';
 import { buttonBaseClass, buttonSizeClasses, buttonToneClasses } from '../components/ui/siteStyles';
 import { siteConfig } from '../config/site';
-import { conditionLabels, formatDate, statusLabels, type BuildOrder } from './api';
+import { conditionLabels, formatDate, formatQuoteDeadline, statusLabels, type BuildOrder } from './api';
 import { formatMoney } from './catalog';
 import { QuoteSummary } from './OrderSummary';
 import { categoryLabel, sheetClass } from './orderStyles';
@@ -45,7 +45,7 @@ function downloadStatement(order: BuildOrder) {
     `Order ${order.id}`,
     `Customer: ${order.request.name} <${order.request.email}>`,
     `Status: ${statusLabels[order.status]}`,
-    order.acceptedAt ? `Accepted: ${formatDate(order.acceptedAt)}` : `Quote expires: ${formatDate(quote.expiresOn)}`,
+    order.acceptedAt ? `Accepted: ${formatDate(order.acceptedAt)}` : `Quote expires: ${formatQuoteDeadline(quote)}`,
     `${order.request.fulfillment === 'pickup' ? 'Pickup-ready date' : 'Ships by'}: ${formatDate(quote.readyBy)}`,
     '', 'ITEMIZED CHARGES (USD)',
     ...quote.parts.map(part => `${categoryLabel(part.category)}: ${part.model} (${conditionLabels[part.condition]}) — ${formatMoney(part.priceCents)}`),

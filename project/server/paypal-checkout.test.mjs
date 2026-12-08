@@ -135,6 +135,15 @@ test('recovers an already captured order without recording a second payment', as
   assert.equal(calls.filter(call => call.url.endsWith('/capture')).length, 1);
 });
 
+test('a PayPal approval past the quote cutoff cannot begin a capture', async () => {
+  const now = '2026-12-09T05:00:00.000Z';
+  const { payPal, calls } = provider([token, order('APPROVED'), token, order('COMPLETED', { payments: { captures: [capture] } })],
+    { clock: () => new Date(now) });
+  assert.deepEqual(await payPal.settle({ ...payment, allowCapture: true, payByAt: now }), { status: 'pending' });
+  assert.equal((await payPal.settle({ ...payment, allowCapture: false, payByAt: now })).status, 'paid');
+  assert.equal(calls.filter(call => call.url.endsWith('/capture')).length, 0);
+});
+
 test('never captures a mismatched order, merchant, amount, funding source or shipping address', async () => {
   for (const remoteOrder of [
     { ...order('APPROVED'), id: '11223344556677889' },

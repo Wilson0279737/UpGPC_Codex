@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Camera, CheckCircle2, ClipboardList, RefreshCw } from 'lucide-react';
 import ActionLink from '../components/ui/ActionLink';
 import { buttonBaseClass, buttonSizeClasses, buttonToneClasses } from '../components/ui/siteStyles';
-import { getOrder, getPhoto, privateOrderPath, quoteHasExpired, splitOrderLink, statusLabels, updateOrder, type BuildOrder, type BuildPhoto } from '../custom-build/api';
+import { getOrder, getPhoto, privateOrderPath, splitOrderLink, statusLabels, updateOrder, type BuildOrder, type BuildPhoto } from '../custom-build/api';
 import { BuildTerms, FulfillmentDetails, QuoteSummary } from '../custom-build/OrderSummary';
 import { OrderStatement, PaymentRecord } from '../custom-build/OrderBilling';
 import { sheetClass } from '../custom-build/orderStyles';
@@ -62,6 +62,8 @@ const CustomBuildOrderPage = () => {
   const [error, setError] = useState('');
   const [acceptedVersion, setAcceptedVersion] = useState('');
   const [saving, setSaving] = useState(false);
+  const [clock, setClock] = useState(Date.now);
+  const deadline = Date.parse(order?.quote?.payByAt ?? '');
 
   const refresh = useCallback(async (signal?: AbortSignal) => {
     const access = orderAccess(hash, search);
@@ -96,6 +98,13 @@ const CustomBuildOrderPage = () => {
     return () => { controller.abort(); window.removeEventListener('pageshow', restore); };
   }, [refresh]);
 
+  useEffect(() => {
+    if (!Number.isFinite(deadline)) return;
+    setClock(Date.now());
+    const timer = window.setTimeout(() => setClock(Date.now()), Math.max(0, deadline - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [deadline]);
+
   async function acceptQuote() {
     const access = orderAccess(hash, search);
     if (!access || !order?.quote || acceptedVersion !== order.quote.version || saving) return;
@@ -116,7 +125,8 @@ const CustomBuildOrderPage = () => {
 
   const access = orderAccess(hash, search);
   const quote = order?.quote;
-  const expired = order?.status === 'quoted' && quote && (quote.termsVersion !== terms.version || quoteHasExpired(quote.expiresOn));
+  const priceIsCurrent = order?.pricingVerified === true && Number.isFinite(deadline) && deadline > Math.max(clock, Date.now());
+  const expired = order?.status === 'quoted' && quote && (quote.termsVersion !== terms.version || !priceIsCurrent);
   const photos = order && ['ready', 'paid', 'completed'].includes(order.status) ? order.photos : undefined;
   const showStatement = new URLSearchParams(search).get('view') === 'statement';
   const orderPath = access?.token ? privateOrderPath(access.id, access.token) : `/custom-build/order?id=${access?.id ?? ''}`;
@@ -146,14 +156,21 @@ const CustomBuildOrderPage = () => {
             <section className={sheetClass} aria-label="Order status">
               <h2 className="flex items-center gap-2 text-xl font-semibold"><CheckCircle2 className="h-5 w-5 text-purple-300" aria-hidden="true" /> {statusLabels[order.status]}</h2>
               {nextSteps[order.status] && <p className="mt-2 text-sm leading-relaxed text-purple-100">{nextSteps[order.status]}</p>}
-              {order.status === 'accepted' && quote && (order.depositLink ?
+              {order.status === 'accepted' && quote && priceIsCurrent && (order.depositLink ?
                 <ActionLink href={order.depositLink} external className="mt-4">Pay {formatMoney(quote.depositCents)} deposit</ActionLink> :
                 order.managedCheckout && access ? <ActionLink href={checkoutPath(access.id, access.token)} className="mt-4">Pay {formatMoney(quote.depositCents)} deposit</ActionLink> :
                   <p className="mt-2 text-sm text-purple-100">The shop is preparing your secure deposit link. It will appear here.</p>)}
+              {order.status === 'accepted' && !priceIsCurrent && (
+                <>
+                  <p className="mt-2 text-sm text-purple-100">This quote needs a price update. Contact the shop before making a new payment.</p>
+                  {order.managedCheckout && access && <ActionLink href={checkoutPath(access.id, access.token)} variant="secondary" className="mt-3">Check an existing payment</ActionLink>}
+                </>
+              )}
               {order.status === 'ready' && quote && (
                 <>
                   <p className="mt-2 text-sm text-purple-100">Review your build photos and test summary below. Your balance is {formatMoney(quote.totalCents - quote.depositCents)}.</p>
-                  {!order.balanceLink && !order.managedCheckout && order.request.fulfillment === 'pickup' && <p className="mt-2 text-sm text-purple-100">You can pay the balance when you pick up your PC.</p>}
+                  {order.pricingVerified && !order.balanceLink && !order.managedCheckout && order.request.fulfillment === 'pickup' && <p className="mt-2 text-sm text-purple-100">You can pay the balance when you pick up your PC.</p>}
+                  {!order.pricingVerified && <p className="mt-2 text-sm text-purple-100">The shop is verifying costs before collecting your balance.</p>}
                 </>
               )}
               {order.closedReason && <p className="mt-2 whitespace-pre-wrap break-words text-sm text-purple-100">{order.closedReason}</p>}
@@ -165,8 +182,8 @@ const CustomBuildOrderPage = () => {
                   {photos.map(photo => <PrivatePhoto key={`${order.id}.${photo.id}`} orderId={order.id} token={access.token} photo={photo} />)}
                 </div>
                 {order.testSummary && <div className="mt-4"><h3 className="font-semibold">Test summary</h3><p className="mt-1 whitespace-pre-wrap break-words text-sm text-purple-100">{order.testSummary}</p></div>}
-                {order.balanceLink && <ActionLink href={order.balanceLink} external className="mt-4">Pay remaining balance</ActionLink>}
-                {order.status === 'ready' && !order.balanceLink && order.managedCheckout && <ActionLink href={checkoutPath(access.id, access.token)} className="mt-4">Pay remaining balance</ActionLink>}
+                {order.status === 'ready' && order.pricingVerified && order.balanceLink && <ActionLink href={order.balanceLink} external className="mt-4">Pay remaining balance</ActionLink>}
+                {order.status === 'ready' && order.pricingVerified && !order.balanceLink && order.managedCheckout && <ActionLink href={checkoutPath(access.id, access.token)} className="mt-4">Pay remaining balance</ActionLink>}
               </section>
             )}
             {quote && <QuoteSummary quote={quote} fulfillment={order.request.fulfillment} />}
