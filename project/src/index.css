@@ -89,6 +89,39 @@
   .skip-link:focus { transform: translateY(0); }
 }
 
+@media print {
+  body:has(.print-document) {
+    background: white !important;
+    color: black !important;
+  }
+
+  body:has(.print-document)::before,
+  body:has(.print-document) header,
+  body:has(.print-document) footer,
+  body:has(.print-document) .skip-link,
+  body:has(.print-document) .print-hide {
+    display: none !important;
+  }
+
+  .print-document {
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    font-size: 11pt;
+  }
+
+  .print-document *, .print-document a {
+    background: transparent !important;
+    color: black !important;
+    border-color: #bbb !important;
+    box-shadow: none !important;
+  }
+
+  .print-document h1, .print-document h2, .print-document h3 {
+    break-after: avoid;
+  }
+}
+
 @layer components {
   .page-shell {
     animation: none;

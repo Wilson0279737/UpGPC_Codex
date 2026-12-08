@@ -1,0 +1,254 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import test from 'node:test';
+import terms from '../shared/custom-build-terms.json' with { type: 'json' };
+import { createBuildHandler, createMemoryBuildStore } from './custom-build.mjs';
+
+const adminKey = 'test-token-only-local-example';
+const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2CYAAAAASUVORK5CYII=';
+
+function fixture(options = {}) {
+  let time = '2026-12-07T16:00:00Z';
+  const handle = createBuildHandler({
+    store: createMemoryBuildStore(), adminKey, paymentHosts: ['checkout.example.test'], clock: () => new Date(time), ...options,
+  });
+  const call = (method, body, token, query = '', headers = {}) => handle(new Request(`https://store.example.test/api/custom-build${query}`, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  }));
+  const request = { requestId: randomUUID(), name: 'Test Customer', email: 'customer@example.test', fulfillment: 'shipping',
+    country: 'US', postalCode: '48473', allowTestedParts: true, parts: [{ category: 'gpu', model: 'Exact order GPU', specialOrder: true }] };
+  const quote = { parts: [{ category: 'gpu', model: 'Exact order GPU', condition: 'tested-used', priceCents: 120_000 }],
+    shippingCents: 4500, taxCents: 2500, depositCents: 40_000, expiresOn: '2026-12-09', readyBy: '2026-12-14' };
+  return { call, request, quote, setTime: value => { time = value; } };
+}
+
+test('quote acceptance, payments, photos and tracking remain scoped to the correct order state', async () => {
+  const { call, request, quote } = fixture();
+  const submitted = await call('POST', request);
+  assert.equal(submitted.status, 201);
+  const { orderId, accessToken } = await submitted.json();
+  const query = `?id=${orderId}`;
+  const status = await call('GET', undefined, accessToken, query);
+  assert.match(status.headers.get('Cache-Control'), /no-store/);
+  assert.equal((await status.json()).order.status, 'requested');
+  assert.equal((await call('GET', undefined, 'wrong-link', query)).status, 401);
+  assert.equal((await call('GET', undefined, accessToken)).status, 401);
+  assert.equal((await call('PATCH', { action: 'confirmDeposit' }, accessToken, query)).status, 403);
+  assert.equal((await call('PATCH', { action: 'complete', tracking: 'a' }, adminKey, query)).status, 409);
+
+  const depositLink = 'https://checkout.example.test/invoice/deposit';
+  const published = await call('PATCH', { action: 'quote', quote, depositLink }, adminKey, query);
+  assert.equal(published.status, 200);
+  const { version: quoteVersion, totalCents, buildFeeCents } = (await published.json()).order.quote;
+  assert.equal(totalCents, 141_900);
+  assert.equal(buildFeeCents, 14_900);
+  assert.equal((await (await call('GET', undefined, accessToken, query)).json()).order.depositLink, undefined);
+  const acceptance = { action: 'accept', termsAccepted: true, termsVersion: terms.version, quoteVersion };
+  assert.equal((await call('PATCH', acceptance, adminKey, query)).status, 403);
+  assert.equal((await call('PATCH', { ...acceptance, termsVersion: 'wrong' }, accessToken, query)).status, 409);
+  const accepted = (await (await call('PATCH', acceptance, accessToken, query)).json()).order;
+  assert.equal(accepted.status, 'accepted');
+  assert.equal(accepted.depositLink, depositLink);
+  assert.equal(accepted.acceptedQuoteVersion, quoteVersion);
+  assert.deepEqual(accepted.acceptedTerms, terms.sections);
+  assert.equal((await call('PATCH', { action: 'quote', quote }, adminKey, query)).status, 409);
+  const depositReceipt = 'https://checkout.example.test/receipt/deposit';
+  assert.equal((await call('PATCH', { action: 'confirmDeposit', receiptUrl: 'https://unapproved.example.test/receipt' }, adminKey, query)).status, 400);
+  assert.equal((await call('PATCH', { action: 'confirmDeposit', receiptUrl: depositReceipt }, adminKey, query)).status, 200);
+
+  const upload = await call('PATCH', { action: 'uploadPhoto', name: 'Built PC', data: png }, adminKey, query);
+  assert.equal(upload.status, 200);
+  const [photo] = (await upload.json()).order.photos;
+  const photoQuery = `${query}&photo=${photo.id}`;
+  assert.equal((await call('GET', undefined, accessToken, photoQuery)).status, 404);
+  assert.equal((await call('GET', undefined, undefined, photoQuery)).status, 401);
+  const balanceLink = 'https://checkout.example.test/invoice/balance';
+  const ready = await call('PATCH', { action: 'ready', testSummary: 'CPU/GPU stress tests passed.', balanceLink }, adminKey, query);
+  assert.equal(ready.status, 200);
+  const photoResponse = await call('GET', undefined, accessToken, photoQuery);
+  assert.equal(photoResponse.status, 200);
+  assert.equal(photoResponse.headers.get('content-type'), 'image/png');
+  assert.deepEqual(Buffer.from(await photoResponse.arrayBuffer()), Buffer.from(png.split(',')[1], 'base64'));
+  const readyCustomer = (await (await call('PATCH', acceptance, accessToken, query)).json()).order;
+  assert.equal(readyCustomer.balanceLink, balanceLink);
+  assert.equal(readyCustomer.depositLink, undefined);
+  assert.equal(readyCustomer.depositReceiptLink, depositReceipt);
+  assert.equal(readyCustomer.balanceReceiptLink, undefined);
+  const balanceReceipt = 'https://checkout.example.test/receipt/balance';
+  assert.equal((await call('PATCH', { action: 'confirmBalance', receiptUrl: balanceReceipt }, adminKey, query)).status, 200);
+  const complete = (await (await call('PATCH', { action: 'complete', tracking: 'FedEx TEST-TRACKING' }, adminKey, query)).json()).order;
+  assert.equal(complete.status, 'completed');
+  assert.equal(complete.tracking, 'FedEx TEST-TRACKING');
+  const final = (await (await call('GET', undefined, accessToken, query)).json()).order;
+  assert.equal(final.balanceLink, undefined);
+  assert.equal(final.balanceReceiptLink, balanceReceipt);
+  const list = (await (await call('GET', undefined, adminKey)).json()).orders;
+  assert.deepEqual(list.map(order => order.id), [orderId]);
+});
+
+test('submission retry is idempotent and simultaneous updates cannot overwrite each other', async () => {
+  const { call, request, quote } = fixture();
+  const [first, second] = await Promise.all([call('POST', request), call('POST', request)]);
+  assert.deepEqual([first.status, second.status].sort(), [200, 201]);
+  const { orderId, accessToken } = await first.json();
+  assert.deepEqual(await second.json(), { orderId, accessToken, linkedToAccount: false });
+  assert.equal((await call('POST', { ...request, name: 'Different person' })).status, 409);
+  const query = `?id=${orderId}`;
+  const attempts = await Promise.all([call('PATCH', { action: 'quote', quote }, adminKey, query),
+    call('PATCH', { action: 'quote', quote: { ...quote, taxCents: 0 } }, adminKey, query)]);
+  assert.deepEqual(attempts.map(response => response.status).sort(), [200, 409]);
+});
+
+test('processor references are visible only in the authorized staff order detail', async () => {
+  const store = createMemoryBuildStore();
+  const staff = { id: 'staff-subject', email: 'staff@example.test' };
+  const owner = { id: 'owner-subject', email: 'customer@example.test' };
+  const { call, request } = fixture({
+    store, allowLocalAdmin: false, accessSecret: 'test-only-processor-references-secret', staffIds: [staff.id],
+    getVerifiedCustomer: async request => {
+      const role = request.headers.get('x-fixture-user');
+      return role === 'staff' ? staff : role === 'owner' ? owner : null;
+    },
+  });
+  const { orderId, accessToken } = await (await call('POST', request)).json();
+  const entry = await store.getOrder(orderId);
+  entry.order.checkoutAttempts = {
+    deposit: { method: 'paypal', reference: 'PAYPAL-EXAMPLE', state: 'paid', url: 'https://example.test/private' },
+    balance: { method: 'card-wallet', state: 'starting', amountCents: 10000 },
+  };
+  await store.putOrder(entry.order, entry.etag);
+  const query = `?id=${orderId}`;
+  const staffOrder = (await (await call('GET', undefined, undefined, query, { 'x-fixture-user': 'staff' })).json()).order;
+  assert.deepEqual(staffOrder.staffCheckout, {
+    deposit: { method: 'paypal', reference: 'PAYPAL-EXAMPLE', state: 'paid' },
+    balance: { method: 'card-wallet', state: 'starting' },
+  });
+  const guestOrder = (await (await call('GET', undefined, accessToken, query)).json()).order;
+  assert.equal(guestOrder.staffCheckout, undefined);
+
+  const current = await store.getOrder(orderId);
+  await store.putOrder({ ...current.order, customerAccountId: owner.id }, current.etag);
+  const ownerOrder = (await (await call('GET', undefined, undefined, query, { 'x-fixture-user': 'owner' })).json()).order;
+  assert.equal(ownerOrder.staffCheckout, undefined);
+});
+
+test('shipping, eligible part conditions, dates and allowed payment hosts are checked on the server', async () => {
+  const { call, request, quote, setTime } = fixture({ shippingCountries: ['HK'] });
+  assert.equal((await call('POST', { ...request, postalCode: '' })).status, 400);
+  const international = await call('POST', { ...request, country: 'HK', postalCode: '', allowTestedParts: false });
+  assert.equal(international.status, 201);
+  const { orderId, accessToken } = await international.json();
+  const query = `?id=${orderId}`;
+  assert.equal((await call('PATCH', { action: 'quote', quote }, adminKey, query)).status, 400);
+  const newQuote = { ...quote, parts: [{ ...quote.parts[0], condition: 'new' }] };
+  assert.equal((await call('PATCH', { action: 'quote', quote: { ...newQuote, shippingCents: 0 } }, adminKey, query)).status, 400);
+  assert.equal((await call('PATCH', { action: 'quote', quote: newQuote, depositLink: 'https://checkout.example.test.evil.test/1' }, adminKey, query)).status, 400);
+
+  assert.equal((await call('PATCH', { action: 'quote', quote: newQuote }, adminKey, query)).status, 400);
+  newQuote.notes = 'Shipping includes shipment coverage. Duties and taxes are due on delivery.';
+  const acceptedQuote = await call('PATCH', { action: 'quote', quote: newQuote }, adminKey, query);
+  const { version } = (await acceptedQuote.json()).order.quote;
+  setTime('2026-12-10T13:00:00Z');
+  const acceptance = { action: 'accept', termsAccepted: true, termsVersion: terms.version, quoteVersion: version };
+  assert.equal((await call('PATCH', acceptance, accessToken, query)).status, 409);
+  const reissue = await call('PATCH', { action: 'quote', quote: { ...newQuote, expiresOn: '2026-12-11' } }, adminKey, query);
+  assert.equal(reissue.status, 200);
+  assert.notEqual((await reissue.json()).order.quote.version, version);
+  assert.equal((await call('PATCH', acceptance, accessToken, query)).status, 409);
+});
+
+test('quotes for international requests stay gated until the destination is configured', async () => {
+  const { call, request, quote } = fixture({ shippingCountries: 'CA,broken' });
+  const submitted = await call('POST', { ...request, country: 'CA', postalCode: 'A1A 1A1' });
+  assert.equal(submitted.status, 201);
+  const { orderId } = await submitted.json();
+  const publish = await call('PATCH', { action: 'quote', quote: { ...quote, notes: 'Duties and coverage confirmed.' } }, adminKey, `?id=${orderId}`);
+  assert.equal(publish.status, 422);
+});
+
+test('guest access expires and only a replacement link can restore access', async () => {
+  const { call, request, setTime } = fixture();
+  const { orderId, accessToken } = await (await call('POST', request)).json();
+  const query = `?id=${orderId}`;
+  setTime('2027-03-07T16:00:00Z');
+  assert.equal((await call('GET', undefined, accessToken, query)).status, 401);
+  const adminOrder = (await (await call('GET', undefined, adminKey, query)).json());
+  assert.equal(adminOrder.accessToken, undefined);
+  assert.equal(adminOrder.order.guestLinkExpiresAt, '2027-03-07T16:00:00.000Z');
+  assert.equal((await call('POST', request)).status, 409);
+
+  const renewed = await call('PATCH', { action: 'renewGuestLink' }, adminKey, query);
+  assert.equal(renewed.status, 200);
+  const { accessToken: replacement } = await renewed.json();
+  assert.notEqual(replacement, accessToken);
+  assert.equal((await call('GET', undefined, accessToken, query)).status, 401);
+  assert.equal((await call('GET', undefined, replacement, query)).status, 200);
+  assert.equal((await call('POST', request)).status, 409);
+});
+
+test('production verifies managed staff and customer ownership and rejects browser cross-origin access', async () => {
+  const { call, request, quote } = fixture({
+    allowLocalAdmin: false,
+    accessSecret: 'test-order-secret-only-local-example',
+    staffIds: ['allowed-staff-subject'],
+    getVerifiedCustomer: async request => {
+      const users = {
+        owner: { id: 'owner', email: 'Customer@example.test' },
+        stranger: { id: 'stranger', email: 'customer@example.test' },
+        staff: { id: 'allowed-staff-subject', email: 'staff@example.test' },
+      };
+      return users[request.headers.get('x-fixture-user')] ?? null;
+    },
+  });
+  const origin = 'https://store.example.test';
+  const owner = { 'x-fixture-user': 'owner', Origin: origin };
+  const staff = { 'x-fixture-user': 'staff', Origin: origin };
+  const customerOrder = await call('POST', request, undefined, '', owner);
+  assert.equal(customerOrder.status, 201);
+  const { orderId, accessToken, linkedToAccount } = await customerOrder.json();
+  assert.equal(linkedToAccount, true);
+  assert.equal(accessToken, undefined);
+  const query = `?id=${orderId}`;
+  assert.equal((await call('GET', undefined, adminKey)).status, 401);
+  assert.equal((await call('GET', undefined, undefined, query, { 'x-fixture-user': 'stranger' })).status, 401);
+  assert.equal((await call('GET', undefined, undefined, query, { ...owner, 'Sec-Fetch-Site': 'cross-site' })).status, 403);
+  const response = await call('GET', undefined, undefined, query, owner);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('Cross-Origin-Resource-Policy'), 'same-origin');
+  assert.equal((await response.json()).order.customerAccountId, undefined);
+  assert.equal((await call('PATCH', { action: 'quote', quote }, undefined, query, { 'x-fixture-user': 'staff' })).status, 403);
+  const published = await call('PATCH', { action: 'quote', quote }, undefined, query, staff);
+  assert.equal(published.status, 200);
+  const { version, termsVersion, termsSections, termsDigest } = (await published.json()).order.quote;
+  assert.equal(termsVersion, terms.version);
+  assert.deepEqual(termsSections, terms.sections);
+  assert.equal(termsDigest, undefined);
+  const acceptance = { action: 'accept', termsAccepted: true, termsVersion, quoteVersion: version };
+  assert.equal((await call('PATCH', acceptance, undefined, query, staff)).status, 403);
+  assert.equal((await call('PATCH', acceptance, accessToken, query)).status, 401);
+  assert.equal((await call('PATCH', { action: 'renewGuestLink' }, undefined, query, staff)).status, 409);
+  assert.equal((await call('PATCH', acceptance, undefined, query, owner)).status, 200);
+});
+
+test('pickup can collect the balance at handoff and reuse instructions at completion', async () => {
+  const { call, request, quote } = fixture();
+  const submitted = await call('POST', { ...request, fulfillment: 'pickup', country: 'US', postalCode: '' });
+  const { orderId, accessToken } = await submitted.json();
+  const query = `?id=${orderId}`;
+  assert.equal((await call('PATCH', { action: 'quote', quote }, adminKey, query)).status, 400);
+  const published = await call('PATCH', { action: 'quote', quote: { ...quote, shippingCents: 0 },
+    depositLink: 'https://checkout.example.test/invoice/deposit' }, adminKey, query);
+  const quoteVersion = (await published.json()).order.quote.version;
+  assert.equal((await call('PATCH', { action: 'accept', termsAccepted: true, termsVersion: terms.version, quoteVersion }, accessToken, query)).status, 200);
+  assert.equal((await call('PATCH', { action: 'confirmDeposit' }, adminKey, query)).status, 200);
+  assert.equal((await call('PATCH', { action: 'uploadPhoto', name: 'Finished tower', data: png }, adminKey, query)).status, 200);
+  const pickupDetails = 'Collect at the Swartz Creek showroom.';
+  assert.equal((await call('PATCH', { action: 'ready', testSummary: 'Stability tests passed.', pickupDetails }, adminKey, query)).status, 200);
+  const ready = (await (await call('GET', undefined, accessToken, query)).json()).order;
+  assert.equal(ready.pickupDetails, pickupDetails);
+  assert.equal(ready.balanceLink, undefined);
+  assert.equal((await call('PATCH', { action: 'confirmBalance' }, adminKey, query)).status, 200);
+  assert.equal((await call('PATCH', { action: 'complete' }, adminKey, query)).status, 200);
+});

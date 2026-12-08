@@ -14,6 +14,7 @@
     "test": "node --experimental-strip-types --test tests/content.test.mjs tests/auth-session.test.ts"
   },
   "dependencies": {
+    "@netlify/blobs": "^11.1.12",
     "@netlify/identity": "^2.0.1",
     "lucide-react": "^0.344.0",
     "react": "^18.3.1",

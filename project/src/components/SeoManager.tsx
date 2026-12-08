@@ -53,6 +53,30 @@ const routeMeta: Record<
     title: 'Your Account and Saved PCs',
     description: 'Sign in to save gaming PCs and keep your shortlist together.',
   },
+  '/account/orders': {
+    title: 'My Orders and Bills',
+    description: 'View saved custom PC orders, bills, and confirmed payments.',
+  },
+  '/custom-build': {
+    title: 'Build Your Custom Gaming PC',
+    description: 'Configure a gaming PC, compare parts, and request a quote for pickup or shipping.',
+  },
+  '/custom-build/order': {
+    title: 'Your Custom PC Order',
+    description: 'Review your custom gaming PC quote and build progress.',
+  },
+  '/custom-build/checkout': {
+    title: 'Custom PC Checkout',
+    description: 'Pay the deposit or balance for an accepted custom PC quote.',
+  },
+  '/custom-build/manage': {
+    title: 'Manage Custom PC Orders',
+    description: 'Staff access to custom gaming PC orders.',
+  },
+  '/policies': {
+    title: 'Order Terms, Limited Warranty and Privacy',
+    description: 'Read the custom build order terms, limited warranty, and privacy notice.',
+  },
 };
 
 const toAbsoluteUrl = (path: string) => new URL(path, siteConfig.siteUrl).toString();
@@ -77,7 +101,7 @@ const SeoManager = () => {
   useEffect(() => {
     const pathname = location.pathname.toLowerCase().replace(/\/+$/, '') || '/';
     const meta = routeMeta[pathname] ?? { title: 'Page Not Found', description: 'Find your way back to Upgrade Gaming PCs.' };
-    const indexable = Boolean(routeMeta[pathname]) && pathname !== '/account';
+    const indexable = Boolean(routeMeta[pathname]) && !['/account', '/account/orders', '/custom-build/order', '/custom-build/checkout', '/custom-build/manage'].includes(pathname);
     const pageTitle = `${meta.title} | ${siteConfig.name}`;
     const pageUrl = new URL(pathname, siteConfig.siteUrl).toString();
     const imageUrl = toAbsoluteUrl(meta.image ?? siteConfig.defaultSocialImagePath);

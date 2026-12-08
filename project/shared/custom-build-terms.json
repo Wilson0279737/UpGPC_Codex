@@ -1,0 +1,30 @@
+{
+  "version": "2026-12-07.2",
+  "buildFeeCents": 14900,
+  "sections": [
+    {
+      "title": "Deposit and balance",
+      "text": "Your quote shows the exact parts and their condition, assembly and testing, shipping or pickup, applicable taxes, the total, the deposit and balance, and the ship-by or pickup-ready date. We credit your full deposit toward the total. We start after verifying your deposit and sourcing the agreed parts. Before the balance is due, we share photos of your PC and a summary of its completed tests. We confirm payment of the balance before shipping or releasing the PC for pickup. We get your approval before changing a part, its condition, or the price."
+    },
+    {
+      "title": "Custom-order cancellations and returns",
+      "text": "Confirmed custom builds are final sale for a change of mind where applicable law permits. If you abandon the order after we commit to parts or begin work, we may retain a reasonable amount for documented losses up to the deposit where allowed and refund any remaining amount. Your rights for faulty, incorrectly described, damaged, or undelivered goods still apply. Contact the shop for help with a cancellation, refund, or return covered by those rights."
+    },
+    {
+      "title": "Shipment delays",
+      "text": "If we cannot ship by the promised date, we will let you know before the deadline. We will offer a revised shipment date, when available, and a choice to agree to the delay or cancel for a prompt refund. If you decline or we do not receive your agreement by the reply date, we will cancel and promptly refund the money you paid for the unshipped merchandise, including the applicable deposit, taxes and shipping charges. If you agree to a delay with no definite date, you can cancel any time before shipment."
+    },
+    {
+      "title": "Shipping and pickup",
+      "text": "You pay the shipping total shown in your quote. It includes protective packaging, shipment coverage, and signature service. We review international destinations before accepting payment. The international quote explains import taxes, duties, and fees and who pays them. Pickup is available at 8048 Miller Rd Ste B, Swartz Creek, MI 48473. If a shipment is missing or damaged, contact the shop and keep any packaging so we can handle the carrier claim and help resolve the issue."
+    },
+    {
+      "title": "90-day limited shop warranty",
+      "text": "Upgrade Gaming PCs covers defects in the parts we supply and in our assembly work for 90 days from delivery or pickup of the custom PC listed on your quote. Coverage includes tested trade-in parts we supply and list on the quote. Damage caused by accidents, misuse, or modifications is excluded. We supply parts and labor for covered repairs or replacements at no charge and provide any other remedy required by law. Customers pay transport for routine warranty service where permitted by law. This warranty gives you specific legal rights, and you may also have other rights which vary from State to State."
+    },
+    {
+      "title": "Warranty service and paper copies",
+      "text": "To request warranty service, contact Upgrade Gaming PCs at (810) 441-3020 or write to 8048 Miller Rd Ste B, Swartz Creek, MI 48473. Give us your order number, contact details, and a description of the issue. We will help diagnose the problem and tell you how to arrange local service or send the PC to the shop if needed. You can ask for a free printed copy of the warranty from the same phone number or mailing address."
+    }
+  ]
+}

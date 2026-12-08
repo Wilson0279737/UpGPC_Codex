@@ -73,6 +73,7 @@ export default function AccountPage() {
 
   return <section className="account-page relative pb-16"><div className="studio-wrap">
     <div className="mb-10 max-w-3xl"><span className="inline-flex items-center gap-2 rounded-full border border-purple-300/30 bg-purple-900/20 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-purple-100"><UserRound className="h-4 w-4" />Your account</span><h1 className="studio-page-title mt-5">Keep your next PC in mind.</h1><p className="mt-4 text-base leading-relaxed text-purple-100 sm:text-lg">Save systems you like and come back to compare them. You can browse PCs, ask questions, and visit the showroom without an account.</p></div>
+    <div className="mb-5"><ActionLink to="/account/orders" variant="secondary">Custom build orders and bills</ActionLink></div>
     <div className="rounded-3xl border border-purple-300/30 bg-purple-900/20 p-5 shadow-xl sm:p-8">
       {selectedPc && !auth.callback && <section aria-labelledby="selected-pc-title" className="mb-8 rounded-2xl border border-purple-300/50 bg-purple-950/25 p-4 sm:p-5">
         <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-purple-300">Your selected PC</p>
