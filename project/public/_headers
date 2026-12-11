@@ -1,0 +1,55 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+/account/orders
+  Cache-Control: private, no-store
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
+
+/account/orders/*
+  Cache-Control: private, no-store
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
+
+/custom-build/order
+  Cache-Control: private, no-store
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
+
+/custom-build/order/*
+  Cache-Control: private, no-store
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
+
+/custom-build/manage
+  Cache-Control: private, no-store
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
+
+/custom-build/manage/*
+  Cache-Control: private, no-store
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
+
+/custom-build/checkout
+  Cache-Control: private, no-store
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://*.paypal.com https://*.paypalobjects.com https://*.venmo.com; style-src 'self' https://*.paypal.com https://*.paypalobjects.com https://*.venmo.com; img-src 'self' data: blob: https://*.paypal.com https://*.paypalobjects.com https://*.venmo.com; font-src 'self' https://*.paypalobjects.com; connect-src 'self' https://*.paypal.com https://*.paypalobjects.com https://*.venmo.com; frame-src https://*.paypal.com https://*.venmo.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+
+/custom-build/checkout/*
+  Cache-Control: private, no-store
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://*.paypal.com https://*.paypalobjects.com https://*.venmo.com; style-src 'self' https://*.paypal.com https://*.paypalobjects.com https://*.venmo.com; img-src 'self' data: blob: https://*.paypal.com https://*.paypalobjects.com https://*.venmo.com; font-src 'self' https://*.paypalobjects.com; connect-src 'self' https://*.paypal.com https://*.paypalobjects.com https://*.venmo.com; frame-src https://*.paypal.com https://*.venmo.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'

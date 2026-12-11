@@ -4,6 +4,7 @@ import { useLocation, useSearchParams } from 'react-router-dom';
 import { soldInventory } from '../config/inventory';
 import ProductInventory from '../components/ProductInventory';
 import SoldProductInventory from '../components/SoldProductInventory';
+import ActionLink from '../components/ui/ActionLink';
 import '../components/product-cards.css';
 
 export default function ProductsPage() {
@@ -30,6 +31,7 @@ export default function ProductsPage() {
     <section className="studio-page-intro studio-container">
       <span className="studio-eyebrow">The showroom, online</span>
       <div className="shop-intro-row"><div><h1>Find your next PC.</h1><p>Explore the specs. Find your fit. Try it in our Swartz Creek showroom before you decide.</p></div><a className="shop-archive-link" href="#sold-pcs" onClick={() => setArchiveOpen(true)}>View sold PCs<ArrowDown size={17} aria-hidden="true" /></a></div>
+      <ActionLink to="/custom-build" variant="secondary" className="mt-5">Configure a custom build</ActionLink>
     </section>
     <ProductInventory />
     {soldInventory.length > 0 && <div className="studio-archive-wrap studio-container">
