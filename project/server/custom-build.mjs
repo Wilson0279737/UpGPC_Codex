@@ -369,7 +369,8 @@ function hasOpenCheckout(order, phase) {
 
 export function createBuildHandler({
   store, adminKey = '', accessSecret = '', paymentHosts = [], staffIds = [], shippingCountries = [], allowLocalAdmin = true,
-  managedCheckout = false, getVerifiedCustomer = async () => null, clock = () => new Date(),
+  managedCheckout = false, getVerifiedCustomer = async () => null, checkIntakeAvailability = () => allowLocalAdmin,
+  clock = () => new Date(),
 }) {
   const key = adminKey.trim();
   const secret = accessSecret.trim() || (allowLocalAdmin && key.length >= 24
@@ -377,8 +378,19 @@ export function createBuildHandler({
   const hosts = buildPaymentHosts(paymentHosts);
   const staff = readList(staffIds);
   const destinations = approvedShippingCountries(shippingCountries);
+  const staffConfigured = staff.length > 0 || (allowLocalAdmin && key.length >= 24);
+  const canAccessOrders = Boolean(store && secret.length >= 24 && (!allowLocalAdmin || staffConfigured));
   const offersManagedCheckout = order => managedCheckout && order.request.fulfillment === 'pickup';
   const visibleOrder = (order, admin) => ({ ...serializeOrder(order, admin, hosts, clock()), managedCheckout: offersManagedCheckout(order) });
+
+  async function acceptsRequests() {
+    if (!canAccessOrders || !staffConfigured) return false;
+    try {
+      return await checkIntakeAvailability() === true;
+    } catch {
+      return false;
+    }
+  }
 
   async function submit(request, customer) {
     const body = await readBody(request, orderBodyLimit);
@@ -569,19 +581,22 @@ export function createBuildHandler({
 
   return async (request) => {
     try {
-      if (secret.length < 24 || (allowLocalAdmin && key.length < 24 && !staff.length)) {
-        fail('Online build orders are being set up. Please contact the shop.', 503);
-      }
       if (!['GET', 'POST', 'PATCH'].includes(request.method)) {
         return json({ error: 'This request method is unavailable.' }, 405, { Allow: 'GET, POST, PATCH' });
       }
       if (!isSameOriginRequest(request)) fail('Submit this request from the store website.', 403);
+      const { searchParams } = new URL(request.url);
+      if (request.method === 'GET' && searchParams.get('availability') === '1') {
+        return json({ acceptsRequests: await acceptsRequests() });
+      }
+      if (!canAccessOrders || (request.method === 'POST' && !await acceptsRequests())) {
+        fail('Online build requests are temporarily unavailable. Please contact the shop.', 503);
+      }
       const customer = await getVerifiedCustomer(request);
       if (customer && request.method !== 'GET' && !isSameOriginRequest(request, { requireProof: true })) {
         fail('Submit this request from the store website.', 403);
       }
       if (request.method === 'POST') return await submit(request, customer);
-      const { searchParams } = new URL(request.url);
       const id = searchParams.get('id');
       const token = authPattern.exec(request.headers.get('authorization') ?? '')?.[1];
       const admin = isManagedStaff(customer, staff) || (allowLocalAdmin && key.length >= 24 && sameSecret(token, key));

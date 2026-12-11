@@ -1,7 +1,7 @@
 import { getDeployStore, getStore } from '@netlify/blobs';
 import { createHash } from 'node:crypto';
 import { createBuildHandler, privateResponseHeaders } from '../../server/custom-build.mjs';
-import { getVerifiedCustomer } from '../../server/netlify-customer-identity.mjs';
+import { createStorefrontCustomerIdentity } from '../../server/netlify-customer-identity.mjs';
 import { checkoutSettings } from '../../server/checkout-providers.mjs';
 
 export const config = {
@@ -27,6 +27,7 @@ function createBlobStore(blobs) {
   }
 
   return {
+    async checkReadAccess() { await blobs.getMetadata('health/quote-intake'); },
     async getOrder(id) {
       const entry = await blobs.getWithMetadata(orderKey(id), { type: 'json' });
       if (!entry) return null;
@@ -61,17 +62,30 @@ export function createOrdersStore(context) {
 }
 
 export default async (request, context) => {
+  let store;
+  try {
+    store = createOrdersStore(context);
+  } catch (error) {
+    console.error('Could not open custom build storage:', error?.name);
+  }
+
   try {
     const checkout = checkoutSettings(context);
+    const identity = createStorefrontCustomerIdentity(context);
     return await createBuildHandler({
-      store: createOrdersStore(context),
+      store,
       allowLocalAdmin: false,
       accessSecret: process.env.CUSTOM_BUILD_ACCESS_SECRET,
       paymentHosts: process.env.CUSTOM_BUILD_PAYMENT_HOSTS,
       shippingCountries: process.env.CUSTOM_BUILD_SHIPPING_COUNTRIES,
       staffIds: process.env.CUSTOM_BUILD_STAFF_IDS,
       managedCheckout: Boolean(checkout.origin && new URL(request.url).origin === checkout.origin && Object.keys(checkout.providers).length),
-      getVerifiedCustomer: request => getVerifiedCustomer(request, context),
+      getVerifiedCustomer: async request => identity ? await identity.getCustomer(request).catch(() => null) : null,
+      checkIntakeAvailability: async () => {
+        if (!identity) return false;
+        const [signInAvailable] = await Promise.all([identity.supportsStorefrontSignIn(), store.checkReadAccess()]);
+        return signInAvailable;
+      },
     })(request);
   } catch (error) {
     console.error('Custom build service setup failed:', error?.name);

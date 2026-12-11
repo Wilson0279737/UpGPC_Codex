@@ -142,3 +142,23 @@ test('storefront order history verifies the existing Identity session and leaves
   assert.equal((await handle(request('GET', undefined, undefined, cookie))).status, 503);
   assert.equal(createCustomerIdentity({ baseUrl: 'http://identity.example.test/.netlify/identity' }), null);
 });
+
+test('storefront sign-in supports intake only with Google enabled and email confirmation required', async () => {
+  let settings = { autoconfirm: false, external: { google: true } };
+  let status = 200;
+  const provider = createCustomerIdentity({
+    baseUrl: `${site}/.netlify/identity`,
+    fetchImpl: async (url, options) => {
+      assert.equal(url, `${site}/.netlify/identity/settings`);
+      assert.equal(options.headers.Authorization, undefined);
+      return Response.json(settings, { status });
+    },
+  });
+  assert.equal(await provider.supportsStorefrontSignIn(), true);
+  settings.external.google = false;
+  assert.equal(await provider.supportsStorefrontSignIn(), false);
+  settings.autoconfirm = true;
+  await assert.rejects(provider.supportsStorefrontSignIn(), { status: 503 });
+  status = 404;
+  await assert.rejects(provider.supportsStorefrontSignIn(), { status: 503 });
+});

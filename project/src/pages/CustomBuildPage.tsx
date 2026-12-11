@@ -10,6 +10,7 @@ import BuilderParts, { builderFieldClass } from '../custom-build/BuilderParts';
 import { buildFeeCents, categories, formatMoney, getCompatibilityIssues, getPart, presets, type CategoryId } from '../custom-build/catalog';
 import { getAccount } from '../custom-build/customerAccount';
 import { useGpuPrices, type GpuPrices } from '../custom-build/gpuPrices';
+import QuoteEmailFallback from '../custom-build/QuoteEmailFallback';
 
 const primaryButton = `${buttonBaseClass} ${buttonSizeClasses.md} ${buttonToneClasses.primary}`;
 const secondaryButton = `${buttonBaseClass} ${buttonSizeClasses.md} ${buttonToneClasses.secondary}`;
@@ -98,10 +99,13 @@ type BuildRequestProps = {
 };
 
 function BuildRequest({ draft, updateDraft, rows, issues }: BuildRequestProps) {
+  const [intake, setIntake] = useState<'checking' | 'online' | 'email'>('checking');
   const [isSubmitting, setSubmitting] = useState(false);
   const [customerName, setCustomerName] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
+  const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
+  const [uncertain, setUncertain] = useState(false);
   const [orderPath, setOrderPath] = useState('');
   const [copyMessage, setCopyMessage] = useState('');
   const lastAttempt = useRef<{ fingerprint: string; requestId: string }>();
@@ -114,27 +118,44 @@ function BuildRequest({ draft, updateDraft, rows, issues }: BuildRequestProps) {
 
   useEffect(() => {
     const controller = new AbortController();
+    let active = true;
+    const timeout = window.setTimeout(() => controller.abort(), 5000);
+    async function checkIntake() {
+      let available = false;
+      try {
+        const response = await fetch('/api/custom-build?availability=1', { signal: controller.signal, cache: 'no-store' });
+        available = response.ok && (await response.json())?.acceptsRequests === true;
+      } catch { /* The build can still be sent by email. */ }
+      finally { window.clearTimeout(timeout); }
+      if (active) setIntake(available ? 'online' : 'email');
+    }
+    void checkIntake();
+    return () => { active = false; window.clearTimeout(timeout); controller.abort(); };
+  }, []);
+
+  useEffect(() => {
+    if (intake !== 'online') return;
+    const controller = new AbortController();
     getAccount(controller.signal).then(({ customer }) => {
       if (!customer || controller.signal.aborted) return;
       setCustomerName(value => value || customer.name || '');
       setCustomerEmail(value => value || customer.email);
     }).catch(() => { /* The guest request remains available. */ });
     return () => controller.abort();
-  }, []);
+  }, [intake]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submissionInProgress.current) return;
+    if (intake !== 'online' || submissionInProgress.current) return;
     if (issues.length) {
       setError('Resolve the compatibility issues in your parts list so we can quote the build.');
       return;
     }
 
-    const fields = new FormData(event.currentTarget);
     const details = {
-      name: String(fields.get('name') ?? '').trim(),
-      email: String(fields.get('email') ?? '').trim(),
-      notes: String(fields.get('notes') ?? '').trim(),
+      name: customerName.trim(),
+      email: customerEmail.trim(),
+      notes: notes.trim(),
       fulfillment: draft.fulfillment,
       country: draft.fulfillment === 'shipping' ? draft.country : 'US',
       postalCode: draft.fulfillment === 'shipping' ? draft.postalCode.trim() : '',
@@ -145,6 +166,8 @@ function BuildRequest({ draft, updateDraft, rows, issues }: BuildRequestProps) {
     submissionInProgress.current = true;
     setSubmitting(true);
     setError('');
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 12000);
 
     try {
       const requestId = lastAttempt.current?.fingerprint === fingerprint ? lastAttempt.current.requestId : crypto.randomUUID();
@@ -152,19 +175,26 @@ function BuildRequest({ draft, updateDraft, rows, issues }: BuildRequestProps) {
       const response = await fetch('/api/custom-build', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({ ...details, requestId }),
       });
       const result: { orderId?: string; accessToken?: string; linkedToAccount?: boolean; error?: string } | null = await response.json().catch(() => null);
-      if (!response.ok || !result?.orderId || (!result.linkedToAccount && !result.accessToken)) {
-        setError(typeof result?.error === 'string' ? result.error : 'We couldn’t send your request. Your selections are still here, so you can try again.');
+      if (!response.ok && response.status < 500 && response.status !== 429) {
+        setError(typeof result?.error === 'string' ? result.error : 'We couldn’t send your request. Check your details and try again.');
         return;
+      }
+      if (!response.ok || !result?.orderId || !/^[a-f\d]{24}$/.test(result.orderId) ||
+        (result.linkedToAccount !== true && !/^[A-Za-z0-9_-]{43}$/.test(result.accessToken ?? ''))) {
+        throw new Error('The order service did not confirm the request.');
       }
       setOrderPath(result.linkedToAccount ? `/custom-build/order?id=${encodeURIComponent(result.orderId)}` :
         `/custom-build/order#${encodeURIComponent(result.orderId)}.${encodeURIComponent(result.accessToken ?? '')}`);
       lastAttempt.current = undefined;
     } catch {
-      setError('We couldn’t send your request. Your selections are still here, so you can try again.');
+      setUncertain(true);
+      setError('We couldn’t confirm your request. Try again with the same details or use email below.');
     } finally {
+      window.clearTimeout(timeout);
       submissionInProgress.current = false;
       setSubmitting(false);
     }
@@ -244,22 +274,28 @@ function BuildRequest({ draft, updateDraft, rows, issues }: BuildRequestProps) {
             </div>
           )}
 
-          <label className="grid gap-1.5 text-sm font-semibold text-white">Name<input name="name" className={builderFieldClass} autoComplete="name" maxLength={100} value={customerName} onChange={event => setCustomerName(event.target.value)} required /></label>
-          <label className="grid gap-1.5 text-sm font-semibold text-white">Email<input name="email" type="email" className={builderFieldClass} autoComplete="email" maxLength={254} value={customerEmail} onChange={event => setCustomerEmail(event.target.value)} required /></label>
+          {intake === 'online' && <>
+            <label className="grid gap-1.5 text-sm font-semibold text-white">Name<input name="name" className={builderFieldClass} autoComplete="name" maxLength={100} value={customerName} onChange={event => setCustomerName(event.target.value)} required /></label>
+            <label className="grid gap-1.5 text-sm font-semibold text-white">Email<input name="email" type="email" className={builderFieldClass} autoComplete="email" maxLength={254} value={customerEmail} onChange={event => setCustomerEmail(event.target.value)} required /></label>
+          </>}
           <label className="grid gap-1.5 text-sm font-semibold text-white">
             Games, budget, or other details (optional)
-            <textarea name="notes" rows={3} maxLength={2000} className={builderFieldClass} placeholder="Fortnite at 1440p, Wi-Fi, a black case…" />
+            <textarea name="notes" rows={3} maxLength={2000} className={builderFieldClass} placeholder="Fortnite at 1440p, Wi-Fi, a black case…" value={notes} onChange={event => setNotes(event.target.value)} />
           </label>
           <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-purple-200/25 bg-white/5 px-3 py-3 text-sm leading-relaxed text-purple-50">
             <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-purple-500" checked={draft.allowTestedParts} onChange={(event) => updateDraft({ allowTestedParts: event.target.checked })} />
             Include tested trade-in parts if they improve value
           </label>
-          <button type="submit" className={`${primaryButton} w-full disabled:cursor-wait disabled:opacity-75`}>{isSubmitting ? 'Sending your request…' : 'Send build request'} <ArrowRight className="h-4 w-4" aria-hidden="true" /></button>
+          {intake === 'checking' && <p role="status" className="text-sm text-purple-100">Checking online quote requests…</p>}
+          {intake === 'online' && <button type="submit" className={`${primaryButton} w-full disabled:cursor-wait disabled:opacity-75`}>{isSubmitting ? 'Sending your request…' : 'Send build request'} <ArrowRight className="h-4 w-4" aria-hidden="true" /></button>}
         </fieldset>
         {error && (
           <p role="alert" className="mt-3 rounded-xl border border-rose-300/40 bg-rose-950/50 p-3 text-sm leading-relaxed text-rose-100">
             {error} Need help? <a href={siteConfig.phoneHref} className="font-semibold underline underline-offset-4">Call {siteConfig.phone}</a>.
           </p>
+        )}
+        {(intake === 'email' || uncertain) && (
+          <div className="mt-4"><QuoteEmailFallback draft={draft} rows={rows} notes={notes} uncertain={uncertain} /></div>
         )}
       </form>
     </section>

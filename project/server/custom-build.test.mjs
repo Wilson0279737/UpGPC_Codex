@@ -101,6 +101,59 @@ test('submission retry is idempotent and simultaneous updates cannot overwrite e
   assert.deepEqual(attempts.map(response => response.status).sort(), [200, 409]);
 });
 
+test('quote intake availability is read-only and unavailable intake rejects new orders before reading data', async () => {
+  const store = createMemoryBuildStore();
+  const availability = '?availability=1';
+  const hosted = { store, allowLocalAdmin: false, accessSecret: 'test-only-order-intake-secret', staffIds: ['example-staff-id'] };
+  let canAccept = true;
+  let identityReads = 0;
+  const { call, request } = fixture({
+    ...hosted, checkIntakeAvailability: async () => canAccept,
+    getVerifiedCustomer: async () => { identityReads += 1; return null; },
+  });
+  const open = await call('GET', undefined, undefined, availability);
+  assert.equal(open.status, 200);
+  assert.deepEqual(await open.json(), { acceptsRequests: true });
+  assert.match(open.headers.get('Cache-Control'), /no-store/);
+  assert.equal(identityReads, 0);
+  assert.equal((await call('GET', undefined, undefined, availability, { Origin: 'https://another.example.test' })).status, 403);
+  assert.equal((await call('GET', undefined, undefined, availability, { 'Sec-Fetch-Site': 'cross-site' })).status, 403);
+  assert.equal((await call('GET')).status, 401);
+
+  const submitted = await call('POST', request);
+  assert.equal(submitted.status, 201);
+  const { orderId, accessToken } = await submitted.json();
+  canAccept = false;
+  assert.deepEqual(await (await call('GET', undefined, undefined, availability)).json(), { acceptsRequests: false });
+  const original = await call('GET', undefined, accessToken, `?id=${orderId}`);
+  assert.equal(original.status, 200);
+
+  identityReads = 0;
+  const healthy = { checkIntakeAvailability: async () => true };
+  for (const config of [
+    { ...healthy, accessSecret: 'short' },
+    { ...healthy, store: null },
+    { ...healthy, staffIds: [' '] },
+    {},
+    { checkIntakeAvailability: async () => false },
+    { checkIntakeAvailability: async () => { throw new Error('Example provider failure'); } },
+  ]) {
+    const unavailable = fixture({
+      ...hosted, ...config,
+      getVerifiedCustomer: async () => { identityReads += 1; return null; },
+    });
+    const result = await unavailable.call('GET', undefined, undefined, availability);
+    assert.equal(result.status, 200);
+    assert.deepEqual(await result.json(), { acceptsRequests: false });
+    const blocked = await unavailable.call('POST', { ...request, requestId: randomUUID() });
+    assert.equal(blocked.status, 503);
+    assert.equal((await unavailable.call('POST')).status, 503);
+  }
+  assert.equal(identityReads, 0);
+  assert.equal((await store.listOrders()).length, 1);
+  assert.deepEqual(await (await fixture().call('GET', undefined, undefined, availability)).json(), { acceptsRequests: true });
+});
+
 test('published prices require current supplier cost confirmation and meet the per-part profit floor', async () => {
   const store = createMemoryBuildStore();
   const { call, request, quote } = fixture({ store });
@@ -218,6 +271,7 @@ test('processor references are visible only in the authorized staff order detail
   const owner = { id: 'owner-subject', email: 'customer@example.test' };
   const { call, request } = fixture({
     store, allowLocalAdmin: false, accessSecret: 'test-only-processor-references-secret', staffIds: [staff.id],
+    checkIntakeAvailability: async () => true,
     getVerifiedCustomer: async request => {
       const role = request.headers.get('x-fixture-user');
       return role === 'staff' ? staff : role === 'owner' ? owner : null;
@@ -305,6 +359,7 @@ test('production verifies managed staff and customer ownership and rejects brows
     allowLocalAdmin: false,
     accessSecret: 'test-order-secret-only-local-example',
     staffIds: ['allowed-staff-subject'],
+    checkIntakeAvailability: async () => true,
     getVerifiedCustomer: async request => {
       const users = {
         owner: { id: 'owner', email: 'Customer@example.test' },

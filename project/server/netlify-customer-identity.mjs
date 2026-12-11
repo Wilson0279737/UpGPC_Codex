@@ -79,6 +79,7 @@ export function createCustomerIdentity({ baseUrl, fetchImpl = globalThis.fetch }
     if (!response.ok || settings?.autoconfirm !== false) {
       throw new CustomerIdentityError(503, 'Customer accounts are temporarily unavailable.');
     }
+    return settings;
   }
 
   async function userFor(token) {
@@ -94,7 +95,13 @@ export function createCustomerIdentity({ baseUrl, fetchImpl = globalThis.fetch }
     return customer;
   }
 
-  return { getCustomer };
+  return {
+    getCustomer,
+    async supportsStorefrontSignIn() {
+      const settings = await requireConfirmation();
+      return settings.external?.google === true;
+    },
+  };
 }
 
 export function identityUrlForDeploy(context) {
