@@ -61,8 +61,10 @@ await writeFile(path.join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="U
 
 // Keep known routes usable directly while unknown URLs get real 404 responses.
 const redirects = await readFile(path.join(root, 'public/_redirects'), 'utf8');
+// Netlify normalizes trailing slashes before matching rules. A rule such as
+// /products/ -> /products would therefore redirect /products to itself.
+// Slash aliases use the same document and its canonical; do not redirect them.
 const canonicalRules = entries.filter(({ pathname }) => pathname !== '/').flatMap(({ pathname }) => [
-  `${pathname}/ ${pathname} 301!`,
   `${pathname}.html ${pathname} 301!`,
   `${pathname}/index.html ${pathname} 301!`,
 ]);

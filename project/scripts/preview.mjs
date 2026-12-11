@@ -23,7 +23,6 @@ const server = createServer(async (request, response) => {
     if (pathname === '/index.html') return redirect('/');
     if (pathname.endsWith('/index.html') && pathname !== '/admin/index.html' && await exists(path.join(root, `${pathname.slice(1, -11)}.html`))) return redirect(pathname.slice(0, -11));
     if (pathname.endsWith('.html') && !pathname.startsWith('/admin/') && pathname !== '/404.html' && await exists(target)) return redirect(pathname.slice(0, -5));
-    if (pathname.length > 1 && pathname.endsWith('/') && !pathname.startsWith('/admin') && await exists(path.join(root, `${pathname.slice(1, -1)}.html`))) return redirect(pathname.slice(0, -1));
     let filename = pathname === '/' ? path.join(root, 'index.html') : target;
     let status = 200;
     if (!await exists(filename)) {

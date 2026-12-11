@@ -118,4 +118,15 @@ assert.doesNotMatch(redirects, /\/\*\s+\/index\.html\s+200/);
 assert.match(redirects, /\/\* \/404\.html 404/);
 assert.match(redirects, /\/account \/account\.html 200/);
 assert.match(redirects, /https:\/\/upgradegamingpcs\.com\/admin https:\/\/upgrade-gaming-pcs-staging\.netlify\.app\/admin\/ 302!/);
+// The CDN ignores a trailing slash when matching redirect sources. Reject a
+// self-redirect under that real hosting behavior before publishing a build.
+const normalizedRedirectUrl = value => {
+  const url = new URL(value, origin);
+  return url.origin + (url.pathname.replace(/\/+$/, '') || '/') + url.search;
+};
+for (const line of redirects.split('\n').filter(line => line.trim() && !line.trim().startsWith('#'))) {
+  const [from, to, status] = line.trim().split(/\s+/);
+  if (/^30[12378]!?$/.test(status || '301')) assert.notEqual(normalizedRedirectUrl(from), normalizedRedirectUrl(to), `Netlify-normalized redirect must not loop: ${line}`);
+}
+assert.match(await read('../netlify.toml'), /\[build\.processing\.html\]\s*\n\s*pretty_urls\s*=\s*false/, 'The host must preserve the generated canonical links and hydrated HTML.');
 console.log(`Static HTML verified: ${routes.length} documents, ${inventory.length} current products, ${sold.length} sold archives, ${services.pages.length} services, ${sitemapUrls.length} sitemap URLs. CMS values, Product/Offer/Service data, canonicals, private exclusions and 404 routing match.`);

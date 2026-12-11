@@ -172,6 +172,7 @@
 .exp-end-note { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 28px; border-top: 1px solid var(--exp-line); padding-block: 26px 36px; }
 .exp-end-note>p { margin-right: auto; max-width: 530px; color: var(--exp-muted); font-size: .9rem; line-height: 1.7; }
 .exp-page[data-motion="paused"] .exp-pc-layer { transition: none; }
+.exp-page[data-motion="paused"] .exp-gravity-stage [data-gravity-letter] { touch-action: pan-y; cursor: default; }
 .exp-page[data-motion="paused"] .exp-zoom-sticky { position: relative; top: auto; }
 .exp-page[data-motion="paused"] .exp-zoom-door { display: none; }
 @media (max-width: 900px) {
@@ -251,3 +252,5 @@
 }
 
 @media (max-width: 700px) { .exp-motion-dock { right: 16px; bottom: 14px; font-size: .8rem; padding-inline: 12px; } .exp-end-note { padding-bottom: 76px; } }
+/* Short and landscape screens retain ordinary scrolling through the zoom scenes. */
+@media (max-height: 700px) { .exp-zoom-section.is-moving { min-height: 0; } .exp-zoom-sticky { position: relative; top: auto; } }

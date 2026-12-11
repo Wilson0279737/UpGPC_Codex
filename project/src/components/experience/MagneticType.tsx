@@ -38,10 +38,11 @@ export default function MagneticType({ enabled }: { enabled: boolean }) {
       bodies.forEach((body, index) => { body.tx = Math.sin(index * 3) * 32; body.ty = (index % 2 ? -1 : 1) * 30; }); queue();
       window.clearTimeout(timeout); timeout = window.setTimeout(reset, 500);
     };
-    element.addEventListener('pointermove', move); element.addEventListener('pointerleave', reset); element.addEventListener('pointercancel', reset);
+    const lift = (event: PointerEvent) => { if (event.pointerType !== 'mouse') reset(); };
+    element.addEventListener('pointerup', lift); element.addEventListener('pointermove', move); element.addEventListener('pointerleave', reset); element.addEventListener('pointercancel', reset);
     const observer = new IntersectionObserver(entries => { if (!entries[0].isIntersecting) { cancelAnimationFrame(frame); frame = 0; bodies.forEach((body, index) => { body.x = body.y = body.tx = body.ty = body.vx = body.vy = 0; letters[index].style.transform = ''; }); } });
     observer.observe(element);
-    return () => { element.removeEventListener('pointermove', move); element.removeEventListener('pointerleave', reset); element.removeEventListener('pointercancel', reset); observer.disconnect(); cancelAnimationFrame(frame); clearTimeout(timeout); impulse.current = () => {}; };
+    return () => { element.removeEventListener('pointerup', lift); element.removeEventListener('pointermove', move); element.removeEventListener('pointerleave', reset); element.removeEventListener('pointercancel', reset); observer.disconnect(); cancelAnimationFrame(frame); clearTimeout(timeout); impulse.current = () => {}; };
   }, [enabled]);
   return <section id="magnetic-type" className="exp-section exp-magnetic" aria-labelledby="magnetic-title">
     <p className="exp-eyebrow">Space for your next chapter</p>

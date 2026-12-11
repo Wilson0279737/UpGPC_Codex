@@ -196,6 +196,7 @@ export default function PhotoParticles({ mode, src, alt, enabled }: PhotoParticl
       queue();
     };
     const leave = () => { pointer.active = false; queue(); };
+    const lift = (event: PointerEvent) => { if (event.pointerType !== 'mouse') leave(); };
     const cancelFrame = () => { cancelAnimationFrame(frame); frame = 0; lastTime = 0; };
     const visibility = () => { if (document.hidden) cancelFrame(); else queue(); };
     const intersection = new IntersectionObserver(entries => {
@@ -207,6 +208,7 @@ export default function PhotoParticles({ mode, src, alt, enabled }: PhotoParticl
     resize.observe(stage);
     stage.addEventListener('pointermove', move, { passive: true });
     stage.addEventListener('pointerdown', move, { passive: true });
+    stage.addEventListener('pointerup', lift);
     stage.addEventListener('pointerleave', leave);
     stage.addEventListener('pointercancel', leave);
     window.addEventListener('scroll', readScroll, { passive: true });
@@ -223,6 +225,7 @@ export default function PhotoParticles({ mode, src, alt, enabled }: PhotoParticl
       resize.disconnect();
       stage.removeEventListener('pointermove', move);
       stage.removeEventListener('pointerdown', move);
+      stage.removeEventListener('pointerup', lift);
       stage.removeEventListener('pointerleave', leave);
       stage.removeEventListener('pointercancel', leave);
       window.removeEventListener('scroll', readScroll);

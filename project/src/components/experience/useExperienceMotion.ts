@@ -19,7 +19,7 @@ export function useExperienceMotion() {
     try { window.localStorage.setItem('upgrade-showroom-motion', value ? 'enabled' : 'paused'); } catch { /* Storage is optional. */ }
     return !value;
   });
-  return { enabled: ready && !paused && !systemReduced, paused, systemReduced, toggle };
+  return { ready, enabled: ready && !paused && !systemReduced, paused, systemReduced, toggle };
 }
 
 /** Scroll work is scheduled only while its section is visible, never in a perpetual loop. */
