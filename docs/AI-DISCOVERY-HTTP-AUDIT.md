@@ -1,6 +1,75 @@
 # Hosted discovery verification
 
-## Initial Deploy Preview audit — failed, correction pending deployment
+## Corrected Deploy Preview audit — passed
+
+Preview: https://deploy-preview-10--website3-2.netlify.app
+
+Audited commit: `079a3a03f43e75ab1142fcb25de924f25f45d1e5`.
+Source tree: `02319b39871de1d24892bb6f55b955709dcf59ce`.
+Audit completed: December 11, 2026 at 23:57:46 UTC.
+
+The corrected deployment passed **195 of 195 HTTP and content checks**. These
+were actual anonymous GET requests against the hosted preview, rather than the
+local preview server. All 14 sitemap URLs were checked at the corresponding
+preview-host paths; their declared canonicals continue to use the production
+domain. The preview remains deliberately excluded from indexing.
+
+| Representative path | HTTP status | Delivered bytes | Readable body characters |
+| --- | ---: | ---: | ---: |
+| `/` | 200 | 21,258 | 1,657 |
+| `/products` | 200 | 24,446 | 1,712 |
+| `/products/marketplace-1418206210296136` | 200 | 20,294 | 2,042 |
+| `/products/marketplace-950491627306021` (sold) | 200 | 17,510 | 1,884 |
+| `/services/repairs` | 200 | 15,388 | 1,633 |
+| `/visit` | 200 | 14,969 | 1,830 |
+| `/policies` | 200 | 14,184 | 1,802 |
+| `/experience` | 200 | 27,571 | 3,643 |
+| `/account` | 200 | 10,855 | 1,011 |
+| Arbitrary missing page and missing product | 404 | 10,112 | 692 |
+
+Body counts exclude script/style content and collapse whitespace. The individual
+PC page includes its title, recorded specifications, price, availability,
+condition guidance, location, and policy text before JavaScript executes.
+
+### Observed routing, crawler, and content results
+
+- All 14 public sitemap paths returned HTTP 200 with an appropriate heading and
+  the corresponding production canonical URL. No redirect loop remained.
+- Fourteen alias requests covered `/index.html`, clean-page trailing slashes,
+  `.html`, and nested `index.html` forms. Slash aliases served the same document;
+  `.html` and nested `index.html` aliases redirected to their clean paths. All
+  resolved successfully. `/admin` redirected once to `/admin/` and served the
+  existing editor entry page.
+- `robots.txt` returned HTTP 200, `text/plain`, and explicit OAI-SearchBot public
+  access with private-path restrictions. `sitemap.xml` returned HTTP 200 with an
+  XML content type and parsed successfully as a 14-URL sitemap.
+- Each of 15 representative paths was requested both normally and with the
+  documented OAI-SearchBot user-agent string. Both requests received identical
+  body bytes and the expected status, including 404 responses. **The alternate
+  user agent was a simulation, not an actual OpenAI crawler.**
+- Successfully returned preview responses had `X-Robots-Tag` values containing
+  `noindex`; page metadata also excluded the preview from indexing. Account and
+  missing-page HTML had no indexable canonical. Existing administrative access
+  was inspected anonymously without signing in or altering CMS content.
+- The current Flame PC's Product/Offer price matched the CMS at $2,099 USD, its
+  availability was `InStock`, and its recorded specifications were visible in
+  the initial HTML. The inventory page contained a normal HTML link to it.
+- The sampled sold Omen PC had Product markup but no active Offer, carried
+  noindex metadata, and was omitted from the current-stock sitemap.
+- The repair Service markup matched its visible CMS title and description.
+  ElectronicsStore name, address, and opening-hours data matched the shared
+  business settings; the visit page visibly included the schedule and Sunday
+  closure.
+- `/experience` linked both shared and experience-specific CSS in its initial
+  HTML. Both stylesheets returned HTTP 200 with CSS content types, so styling
+  does not depend on running the lazy page's JavaScript.
+
+This audit does not establish production deployment, search-engine indexing,
+real crawler visits, authenticated account behavior, or visual/mobile quality.
+Browser and mobile review are tracked separately. Production logs and webmaster
+consoles were not used for these checks.
+
+## Initial Deploy Preview audit — failed, subsequently corrected above
 
 Preview: https://deploy-preview-10--website3-2.netlify.app
 
@@ -43,5 +112,6 @@ same document with its clean canonical URL. The build check now rejects
 redirects whose source and destination are equal after Netlify-style trailing
 slash normalization. Production CMS redirects remain unchanged.
 
-This section records the initial failing deployment. A passing local build does
-not supersede it; the updated hosted deployment must be checked separately.
+This section preserves the initial failing deployment evidence. The separate
+hosted retest above confirms the correction; the local build alone was not used
+to claim the hosted issue resolved.

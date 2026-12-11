@@ -2,6 +2,7 @@ import { build } from 'vite';
 import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { writeReviewHarness } from './write-review-harness.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const dist = path.join(root, 'dist');
@@ -72,6 +73,7 @@ const pageRules = entries.filter(({ pathname }) => pathname !== '/').map(({ path
 await writeFile(path.join(dist, '_redirects'), `${redirects.trim()}\n/index.html / 301!\n${canonicalRules.join('\n')}\n${pageRules.join('\n')}\n/* /404.html 404\n`);
 if (preview) {
   await writeFile(path.join(dist, '_headers'), `${await readFile(path.join(dist, '_headers'), 'utf8')}\n# Branch and deploy previews are review environments.\n/*\n  X-Robots-Tag: noindex, nofollow\n`);
+  await writeReviewHarness(dist);
 }
 // Validation record stays outside the published output.
 await writeFile(path.join(server, 'routes.json'), JSON.stringify(routes, null, 2));
