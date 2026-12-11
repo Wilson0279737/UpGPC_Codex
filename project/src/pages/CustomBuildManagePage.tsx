@@ -10,6 +10,7 @@ import { isIpospaysLink } from '../custom-build/iposPayments';
 import QuoteEditor from '../custom-build/QuoteEditor';
 import { getAccount } from '../custom-build/customerAccount';
 import { useAuth } from '../auth/AuthProvider';
+import { minimumPaymentFeeReserveCents } from '../../shared/quote-costs.mjs';
 
 const primaryButton = `${buttonBaseClass} ${buttonSizeClasses.sm} ${buttonToneClasses.primary} disabled:opacity-50`;
 const secondaryButton = `${buttonBaseClass} ${buttonSizeClasses.sm} ${buttonToneClasses.secondary} disabled:opacity-50`;
@@ -56,22 +57,27 @@ function CardSaleInstructions({ cents, deadline }: { cents: number; deadline?: s
   );
 }
 
-function CardConfirmationFields({ disabled }: { disabled: boolean }) {
+function CardConfirmationFields({ disabled, deposit = false }: { disabled: boolean; deposit?: boolean }) {
   return (
     <>
       <p className="text-sm text-purple-100">Open the invoice in CloudPOS and view the matching approved sale. Enter the USD total charged and the processor’s transaction reference.</p>
       <OrderField label="Amount charged ($)"><input name="amountCharged" className={inputClass} type="number" min="0.01" step="0.01" required disabled={disabled} /></OrderField>
       <OrderField label="iPOSpays transaction reference"><input name="processorReference" className={inputClass} type="text" maxLength={100} autoComplete="off" required disabled={disabled} /></OrderField>
+      {deposit && <OrderField label="Payment date and time (this device’s time zone)">
+        <input name="processorPaidAt" className={`${inputClass} [color-scheme:dark]`} type="datetime-local" step={1} required disabled={disabled} />
+      </OrderField>}
     </>
   );
 }
 
 function confirmationDetails(form: FormData) {
+  const paidAt = new Date(String(form.get('processorPaidAt') ?? ''));
   return {
     receiptUrl: String(form.get('receiptUrl') ?? '').trim() || undefined,
     ...(form.has('amountCharged') ? {
       amountCents: Math.round(Number(form.get('amountCharged')) * 100),
       processorReference: String(form.get('processorReference') ?? '').trim(),
+      processorPaidAt: Number.isFinite(+paidAt) ? paidAt.toISOString() : undefined,
     } : {}),
   };
 }
@@ -162,7 +168,7 @@ function OrderActions({ order, busy, save, setError }: { order: BuildOrder; busy
       ) : <p className="mt-2 text-sm text-purple-100">Verify any previous payment in your dashboard. For a new payment, publish a refreshed quote.</p>}
       {order.pricingVerified && order.depositLink && <form className="mt-4 grid gap-3 border-t border-purple-300/25 pt-4" onSubmit={event => submit(event, form => ({ action: 'confirmDeposit', ...confirmationDetails(form) }))}>
         <p className="text-sm text-purple-100">Confirm after checking the amount, order, and transaction time in the payment dashboard.</p>
-        {isIpospaysLink(order.depositLink) && <CardConfirmationFields disabled={disabled} />}
+        {isIpospaysLink(order.depositLink) && <CardConfirmationFields deposit disabled={disabled} />}
         <OrderField label="Processor receipt link (optional)"><input className={inputClass} type="url" name="receiptUrl" disabled={disabled} /></OrderField>
         <button type="submit" className={`${primaryButton} w-fit`} disabled={disabled}>Confirm deposit received</button>
       </form>}
@@ -170,20 +176,37 @@ function OrderActions({ order, busy, save, setError }: { order: BuildOrder; busy
     );
   }
 
-  if ((order.status === 'deposit_paid' || order.status === 'ready') && !order.pricingVerified && order.quote) return (
-    <form className={sheetClass} aria-label="Verify prior quote costs" onSubmit={event => submit(event, form => ({
+  if ((order.status === 'deposit_paid' || order.status === 'ready') && !order.pricingVerified && order.quote) {
+    const feeFloor = minimumPaymentFeeReserveCents(order.quote.depositCents, order.quote.totalCents);
+    return <form className={sheetClass} aria-label="Verify prior quote costs" onSubmit={event => submit(event, form => ({
       action: 'verifyQuoteCosts', costsVerified: true,
-      landedCostCents: form.getAll('landedCost').map(value => Math.round(Number(value) * 100)),
+      partCosts: form.getAll('landedCost').map((value, index) => ({
+        landedCostCents: Math.round(Number(value) * 100),
+        costEvidence: String(form.get('partCostEvidence' + index) ?? '').trim(),
+      })),
+      costBudget: {
+        shippingCostCents: pickup ? 0 : Math.round(Number(form.get('shippingCost')) * 100),
+        otherCostCents: Math.round(Number(form.get('otherCost')) * 100),
+        paymentFeeReserveCents: form.get('feeReserve') ? Math.round(Number(form.get('feeReserve')) * 100) : feeFloor,
+      },
     }))}>
       <h2 className="text-xl font-semibold">Verify costs for the prior quote</h2>
-      <p className="mt-2 text-sm text-purple-100">Record the actual landed costs for the agreed parts before collecting the balance. The customer’s accepted prices stay fixed.</p>
+      <p className="mt-2 text-sm text-purple-100">Record the parts and order costs before collecting the balance at the agreed price.</p>
       <fieldset disabled={disabled} className="mt-4 grid gap-3">
-        {order.quote.parts.map((part, index) => <OrderField key={index} label={part.model + ' landed cost ($)'}><input name="landedCost" className={inputClass} type="number" min="0" step="0.01" required /></OrderField>)}
-        <label className="flex items-start gap-2 text-sm text-purple-100"><input type="checkbox" required className="mt-1" /> I verified these costs for the exact parts reserved for this order.</label>
+        {order.quote.parts.map((part, index) => (
+          <div key={part.category + ':' + index} className="grid gap-2 sm:grid-cols-2">
+            <OrderField label={part.model + ' landed cost ($)'}><input name="landedCost" className={inputClass} type="number" min="0.01" step="0.01" required /></OrderField>
+            <OrderField label={part.model + ' purchase or stock reference'}><input name={'partCostEvidence' + index} className={inputClass} minLength={3} maxLength={160} required /></OrderField>
+          </div>
+        ))}
+        {!pickup && <OrderField label="Protected shipping cost to shop ($)"><input name="shippingCost" className={inputClass} type="number" min="0.01" step="0.01" required /></OrderField>}
+        <OrderField label="Labor, warranty and other costs ($)"><input name="otherCost" className={inputClass} type="number" min="0" step="0.01" required /></OrderField>
+        <OrderField label="Payment fee reserve ($)"><input name="feeReserve" className={inputClass} type="number" min={feeFloor / 100} placeholder={(feeFloor / 100).toFixed(2)} step="0.01" /></OrderField>
+        <label className="flex items-start gap-2 text-sm text-purple-100"><input type="checkbox" required className="mt-1" /> I verified the reserved parts, order costs, and fee reserve.</label>
         <button type="submit" className={`${primaryButton} w-fit`}>Verify costs</button>
       </fieldset>
-    </form>
-  );
+    </form>;
+  }
 
   if (order.status === 'deposit_paid') return (
     <section className={sheetClass} aria-label="Build photos and tests">

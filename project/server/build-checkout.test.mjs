@@ -87,9 +87,10 @@ function fixture() {
     const submitted = await buildCall({ method: 'POST', body: request, customer });
     assert.equal(submitted.status, 201);
     const { orderId: id, accessToken: token } = await submitted.json();
-    const published = await admin(id, { action: 'quote', depositLink, depositLinkExpiresOnTime: true, quote: {
+    const published = await admin(id, { action: 'quote', quote: {
       costsVerified: true,
-      parts: [{ category: 'gpu', model: 'Test GPU', condition: 'tested-used', priceCents: 120_000, landedCostCents: 110_000 }],
+      parts: [{ category: 'gpu', model: 'Test GPU', condition: 'tested-used', priceCents: 120_000, landedCostCents: 110_000, costEvidence: 'Stock GPU-123' }],
+      costBudget: { shippingCostCents: fulfillment === 'shipping' ? 4000 : 0, otherCostCents: 10_000, paymentFeeReserveCents: 8000 },
       shippingCents: fulfillment === 'shipping' ? 4500 : 0, taxCents: 2500, depositCents: 40_000, expiresOn: '2026-12-08', readyBy: '2026-12-14',
     } });
     assert.equal(published.status, 200);
@@ -98,11 +99,29 @@ function fixture() {
     const accepted = await buildCall({ ...access, method: 'PATCH', body: { action: 'accept', termsAccepted: true,
       termsVersion: terms.version, quoteVersion: order.quote.version } });
     assert.equal(accepted.status, 200);
+    if (depositLink) assert.equal((await admin(id, { action: 'depositLink', url: depositLink, depositLinkExpiresOnTime: true })).status, 200);
     return access;
   }
 
-  return { createCalls, settleCalls, results, buildCall, checkoutCall, admin, submitCheckout, acceptOrder, webhook, setTime };
+  return { store, createCalls, settleCalls, results, buildCall, checkoutCall, admin, submitCheckout, acceptOrder, webhook, setTime };
 }
+
+test('checkout refuses accepted historical and under-cost orders before creating payments', async () => {
+  const { store, acceptOrder, checkoutCall, submitCheckout, createCalls } = fixture();
+  const access = await acceptOrder();
+  const legacy = await store.getOrder(access.id);
+  legacy.order.quote.pricingVersion = 1;
+  assert.equal(await store.putOrder(legacy.order, legacy.etag), true);
+  assert.equal((await checkoutCall(access)).status, 409);
+  assert.equal((await submitCheckout(access, { action: 'start', method: 'card-wallet' })).status, 409);
+
+  const underCost = await store.getOrder(access.id);
+  underCost.order.quote.pricingVersion = 2;
+  underCost.order.quote.costBudget.otherCostCents = 50_000;
+  assert.equal(await store.putOrder(underCost.order, underCost.etag), true);
+  assert.equal((await submitCheckout(access, { action: 'start', method: 'paypal' })).status, 409);
+  assert.equal(createCalls.length, 0);
+});
 
 test('guest checkout charges the accepted amounts and marks each phase paid only after provider confirmation', async () => {
   const { createCalls, settleCalls, results, buildCall, checkoutCall, admin, submitCheckout, acceptOrder, webhook } = fixture();
@@ -199,7 +218,7 @@ test('an exact-order Mega Payments link excludes managed checkout for the same p
   assert.deepEqual(await (await checkoutCall(access)).json(), { phase: null, methods: [] });
   assert.equal((await submitCheckout(access, { action: 'start', method: 'paypal' })).status, 409);
   assert.equal(createCalls.length, 0);
-  assert.equal((await admin(access.id, { action: 'confirmDeposit', amountCents: 40_000, processorReference: 'MEGA-FIXTURE-ID' })).status, 200);
+  assert.equal((await admin(access.id, { action: 'confirmDeposit', amountCents: 40_000, processorReference: 'MEGA-FIXTURE-ID', processorPaidAt: time })).status, 200);
 });
 
 test('shipped orders use the fixed-amount manual workflow', async () => {

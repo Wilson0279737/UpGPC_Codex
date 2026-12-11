@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import pricing from '../shared/custom-build-pricing.json' with { type: 'json' };
+import { minimumPaymentFeeReserveCents, quoteContributionCents } from '../shared/quote-costs.mjs';
 import terms from '../shared/custom-build-terms.json' with { type: 'json' };
 
 const { buildFeeCents } = terms;
@@ -17,7 +18,7 @@ const idPattern = /^[a-f\d]{24}$/;
 const authPattern = /^Bearer ([^\s]{1,256})$/i;
 const michiganDate = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'America/Detroit' });
 const michiganOffset = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Detroit', timeZoneName: 'shortOffset' });
-const pricingVersion = 1;
+const pricingVersion = 2;
 const maxPricingAge = 48 * 60 * 60 * 1000;
 export const privateResponseHeaders = {
   'Cache-Control': 'private, no-store, max-age=0',
@@ -96,15 +97,34 @@ function minimumPartPrice(cost) {
   return Math.max(1, cost + markup);
 }
 
+function hasCostEvidence(value) {
+  return typeof value === 'string' && value.trim().length >= 3 && value.length <= 160 && !/[\x00-\x1f\x7f]/.test(value);
+}
+
+function costBudgetError(quote) {
+  const { shippingCostCents, otherCostCents, paymentFeeReserveCents } = quote.costBudget ?? {};
+  if (![shippingCostCents, otherCostCents, paymentFeeReserveCents].every(cents => Number.isSafeInteger(cents) && cents >= 0)) {
+    return 'Enter the shipping, other order costs and payment fee reserve.';
+  }
+  if ((quote.shippingCents === 0) !== (shippingCostCents === 0) || shippingCostCents > quote.shippingCents) {
+    return 'The shipping price must cover the actual shipping cost. Pickup has no shipping cost.';
+  }
+  if (!(paymentFeeReserveCents >= minimumPaymentFeeReserveCents(quote.depositCents, quote.totalCents))) {
+    return 'The payment fee reserve must cover both installments.';
+  }
+  if (!(quoteContributionCents(quote) >= 0)) return 'The quote must cover all verified costs after tax and payment fees.';
+  return undefined;
+}
+
 export function quoteHasVerifiedPricing(quote) {
   if (quote?.pricingVersion !== pricingVersion || !Number.isFinite(Date.parse(quote.costVerifiedOn)) ||
     !Number.isFinite(Date.parse(quote.payByAt)) || !Array.isArray(quote.parts) || !quote.parts.length ||
-    ![quote.buildFeeCents, quote.shippingCents, quote.taxCents].every(cents => Number.isSafeInteger(cents) && cents >= 0)) return false;
+    ![quote.buildFeeCents, quote.shippingCents, quote.taxCents].every(cents => Number.isSafeInteger(cents) && cents >= 0) ||
+    !quote.parts.every(part => Number.isSafeInteger(part?.landedCostCents) && part.landedCostCents > 0 &&
+      hasCostEvidence(part.costEvidence) && Number.isSafeInteger(part.priceCents) && part.priceCents >= minimumPartPrice(part.landedCostCents))) return false;
   const total = quote.parts.reduce((sum, part) => sum + part.priceCents, quote.buildFeeCents + quote.shippingCents + quote.taxCents);
   return Number.isSafeInteger(total) && total === quote.totalCents && Number.isSafeInteger(quote.depositCents) &&
-    quote.depositCents > 0 && quote.depositCents < total &&
-    quote.parts.every(part => Number.isSafeInteger(part.landedCostCents) && part.landedCostCents >= 0 &&
-      Number.isSafeInteger(part.priceCents) && part.priceCents >= minimumPartPrice(part.landedCostCents));
+    quote.depositCents > 0 && quote.depositCents < total && !costBudgetError(quote);
 }
 
 function hasAcceptedQuote(order) {
@@ -121,12 +141,32 @@ function requireCostAttestation(verified) {
   }
 }
 
-function withLandedCost(part, value, index) {
-  const landedCostCents = readCents(value, `Landed cost for part ${index + 1}`);
+function withLandedCost(part, costs, index) {
+  const { landedCostCents: value, costEvidence } = plainObject(costs, `Cost for part ${index + 1}`);
+  const landedCostCents = readCents(value, `Landed cost for part ${index + 1}`, 1);
+  if (!hasCostEvidence(costEvidence)) {
+    fail(`Enter an invoice, reservation or stock reference for part ${index + 1} using 3 to 160 characters.`, 422);
+  }
   if (part.priceCents < minimumPartPrice(landedCostCents)) {
     fail(`Selling price for part ${index + 1} must be at least ${minimumMarkupPercent}% above its landed cost.`, 422);
   }
-  return { ...part, landedCostCents };
+  return { ...part, landedCostCents, costEvidence: costEvidence.trim() };
+}
+
+function requireRequestedCategories(parts, request) {
+  const quoted = new Set(parts.map(part => part.category));
+  if (request.parts.some(part => !quoted.has(part.category))) fail('Quote a part for every category in the customer’s build request.', 422);
+}
+
+function requireCostBudget(quote, value) {
+  const budget = plainObject(value, 'Cost budget');
+  const costBudget = {
+    shippingCostCents: budget.shippingCostCents, otherCostCents: budget.otherCostCents,
+    paymentFeeReserveCents: budget.paymentFeeReserveCents,
+  };
+  const error = costBudgetError({ ...quote, costBudget });
+  if (error) fail(error, 422);
+  return costBudget;
 }
 
 export function isSameOriginRequest(request, { requireProof = false } = {}) {
@@ -209,8 +249,9 @@ function readQuote(value, request, now) {
     if (part.condition !== 'new' && !request.allowTestedParts) fail('This customer requested new parts.');
     const publicPart = { category: part.category, model: readText(part.model, 'Quoted part model', 160), condition: part.condition,
       priceCents: readCents(part.priceCents, 'Part price', 1) };
-    return withLandedCost(publicPart, part.landedCostCents, index);
+    return withLandedCost(publicPart, part, index);
   });
+  requireRequestedCategories(parts, request);
   const shippingCents = readCents(draft.shippingCents, 'Shipping price', request.fulfillment === 'shipping' ? 1 : 0);
   if (request.fulfillment === 'pickup' && shippingCents !== 0) fail('Pickup orders have no shipping charge.');
   const taxCents = readCents(draft.taxCents, 'Tax amount');
@@ -225,9 +266,10 @@ function readQuote(value, request, now) {
     fail('Set quote expiration for today or tomorrow in Michigan, while your parts and prices are secured.', 422);
   }
   const payByAt = new Date(Math.min(Date.parse(paymentDeadline(expiresOn)), now.getTime() + maxPricingAge)).toISOString();
+  const costBudget = requireCostBudget({ totalCents, taxCents, depositCents, shippingCents, parts }, draft.costBudget);
   return { version: randomUUID(), parts, buildFeeCents, shippingCents, taxCents, depositCents, totalCents,
     expiresOn, payByAt, readyBy, notes: readText(draft.notes, 'Quote notes', 2000, true),
-    pricingVersion, costVerifiedOn: currentDate };
+    costBudget, pricingVersion, costVerifiedOn: currentDate };
 }
 
 function allowedHostedLink(value, allowedHosts) {
@@ -289,7 +331,7 @@ function requireSeparateBalanceLink(order, link) {
   if (samePaymentLink(order.depositLink, link)) fail('Use a separate payment link for the remaining balance.', 409);
 }
 
-function recordCardPayment(order, phase, body) {
+function recordCardPayment(order, phase, body, now) {
   if (!ipospaysUrl(order[phase === 'deposit' ? 'depositLink' : 'balanceLink'])) return;
   const { depositCents, totalCents } = order.quote;
   const amountCents = readCents(body.amountCents, 'amount collected', 1);
@@ -302,7 +344,17 @@ function recordCardPayment(order, phase, body) {
   if (order.staffCardPayments?.[otherPhase]?.processorReference.toUpperCase() === processorReference.toUpperCase()) {
     fail('That iPOSpays transaction was already recorded for this order.', 409);
   }
+  let paidAt;
+  if (phase === 'deposit') {
+    const timestamp = typeof body.processorPaidAt === 'string' ? Date.parse(body.processorPaidAt) : NaN;
+    if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString() !== body.processorPaidAt ||
+      !(timestamp >= Date.parse(order.acceptedAt) && timestamp < Date.parse(order.quote.payByAt) && timestamp <= now.getTime())) {
+      fail('Enter the iPOSpays payment time within the accepted quote’s payment window. Reconcile late or early funds in CloudPOS.', 422);
+    }
+    paidAt = body.processorPaidAt;
+  }
   order.staffCardPayments = { ...order.staffCardPayments, [phase]: { amountCents, processorReference } };
+  return paidAt;
 }
 
 function requireDepositDeadline(expiresOnTime) {
@@ -367,10 +419,10 @@ function serializeOrder(order, admin, hosts, now = new Date()) {
   let quote;
   if (order.quote) {
     const { version, parts, buildFeeCents, shippingCents, taxCents, depositCents, totalCents, expiresOn, payByAt, readyBy, notes,
-      termsVersion, termsSections, costVerifiedOn } = order.quote;
+      termsVersion, termsSections, costVerifiedOn, costBudget } = order.quote;
     const visibleParts = admin ? parts : parts.map(({ category, model, condition, priceCents }) => ({ category, model, condition, priceCents }));
     quote = { version, parts: visibleParts, buildFeeCents, shippingCents, taxCents, depositCents, totalCents, expiresOn, payByAt, readyBy,
-      notes, termsVersion, termsSections, ...(admin ? { costVerifiedOn } : {}) };
+      notes, termsVersion, termsSections, ...(admin ? { costVerifiedOn, costBudget } : {}) };
   }
   const photosAreVisible = admin || ['ready', 'paid', 'completed'].includes(status);
   const expires = guestLinkExpiry(order);
@@ -505,7 +557,8 @@ export function createBuildHandler({
           if (body.depositLink) {
             requireDepositDeadline(body.depositLinkExpiresOnTime);
             const link = hostedLink(body.depositLink, hosts);
-            if (link === order.depositLink) fail('Create a new provider link for the revised quote.', 409);
+            if (ipospaysUrl(link)) fail('Wait for the customer to accept the quote before adding an iPOSpays deposit link.', 409);
+            if (samePaymentLink(link, order.depositLink)) fail('Create a new provider link for the revised quote.', 409);
             order.depositLink = link;
           } else {
             delete order.depositLink;
@@ -521,11 +574,14 @@ export function createBuildHandler({
           if (!quoteHasCurrentPricing(order.quote, now)) fail('Publish a new quote with confirmed prices before sharing a deposit link.', 409);
           if (hasOpenCheckout(order, 'deposit')) fail('An online deposit is in progress. Verify it before replacing the payment link.', 409);
           const link = hostedLink(body.url, hosts);
+          if (ipospaysUrl(link) && (order.status !== 'accepted' || !hasAcceptedQuote(order))) {
+            fail('Wait for the customer to accept the quote before adding an iPOSpays deposit link.', 409);
+          }
           if (link === order.depositLink && body.previousDepositLinkVoided !== true) return json({ order: visibleOrder(order, admin) });
           if (order.depositLink && body.previousDepositLinkVoided !== true) {
             fail('Verify the previous deposit link is retired and unpaid in the provider dashboard before replacing it.', 409);
           }
-          if (link === order.depositLink) fail('Create a new provider link for the quote.', 409);
+          if (samePaymentLink(link, order.depositLink)) fail('Create a new provider link for the quote.', 409);
           requireDepositDeadline(body.depositLinkExpiresOnTime);
           order.depositLink = link;
           break;
@@ -537,12 +593,15 @@ export function createBuildHandler({
             fail('This order is unavailable for cost verification. Check its quote and active payments.', 409);
           }
           requireCostAttestation(body.costsVerified);
-          if (!Array.isArray(body.landedCostCents) || body.landedCostCents.length !== order.quote.parts.length) {
+          if (!Array.isArray(body.partCosts) || body.partCosts.length !== order.quote.parts.length) {
             fail('Enter the landed cost for each already accepted part.');
           }
-          const parts = order.quote.parts.map((part, index) => withLandedCost(part, body.landedCostCents[index], index));
+          const parts = order.quote.parts.map((part, index) => withLandedCost(part, body.partCosts[index], index));
+          requireRequestedCategories(parts, order.request);
+          const costBudget = requireCostBudget({ ...order.quote, parts }, body.costBudget);
           const expiresOn = readDate(order.quote.expiresOn, 'quote expiration date');
-          const verified = { ...order.quote, parts, pricingVersion, costVerifiedOn: today(now), payByAt: paymentDeadline(expiresOn) };
+          const verified = { ...order.quote, parts, costBudget, pricingVersion, costVerifiedOn: today(now),
+            payByAt: order.quote.payByAt ?? paymentDeadline(expiresOn) };
           if (!quoteHasVerifiedPricing(verified)) fail('The accepted quote total could not be verified.', 409);
           order.quote = verified;
           break;
@@ -552,16 +611,17 @@ export function createBuildHandler({
           order.guestLinkVersion = randomUUID();
           order.guestLinkIssuedAt = now.toISOString();
           break;
-        case 'confirmDeposit':
+        case 'confirmDeposit': {
           requireStatus(order, 'accepted');
           if (!hasAcceptedQuote(order) || !quoteHasVerifiedPricing(order.quote)) fail('Verify the quote and reconcile any payment with the processor before starting this build.', 409);
           if (hasOpenCheckout(order, 'deposit')) fail('An online deposit is in progress. Verify it through checkout.', 409);
           if (!order.depositLink) fail('Add the hosted deposit payment link first.', 409);
-          recordCardPayment(order, 'deposit', body);
+          const paidAt = recordCardPayment(order, 'deposit', body, now) ?? now.toISOString();
           order.status = 'deposit_paid';
-          order.depositPaidAt = now.toISOString();
+          order.depositPaidAt = paidAt;
           if (body.receiptUrl) order.depositReceiptLink = hostedLink(body.receiptUrl, hosts);
           break;
+        }
         case 'uploadPhoto': {
           requireStatus(order, 'deposit_paid');
           const photo = readPhoto(body);
@@ -608,7 +668,7 @@ export function createBuildHandler({
           if (hasOpenCheckout(order, 'balance')) fail('An online balance payment is in progress. Verify it through checkout.', 409);
           if (order.request.fulfillment === 'shipping' && !order.balanceLink) fail('Add the hosted balance payment link first.', 409);
           requireSeparateBalanceLink(order, order.balanceLink);
-          recordCardPayment(order, 'balance', body);
+          recordCardPayment(order, 'balance', body, now);
           order.status = 'paid';
           order.balancePaidAt = now.toISOString();
           if (body.receiptUrl) order.balanceReceiptLink = hostedLink(body.receiptUrl, hosts);

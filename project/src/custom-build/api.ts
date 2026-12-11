@@ -1,9 +1,11 @@
 import type { CheckoutMethod } from './checkout';
+import type { QuoteCostBudget } from '../../shared/quote-costs.mjs';
 
 export type BuildStatus = 'requested' | 'quoted' | 'accepted' | 'deposit_paid' | 'ready' | 'paid' | 'completed' | 'closed';
 export type Fulfillment = 'pickup' | 'shipping';
 export type Condition = 'new' | 'open-box' | 'tested-used';
 type QuotedPart = { category: string; model: string; condition: Condition; priceCents: number };
+type PartCost = { landedCostCents: number; costEvidence: string };
 
 export type BuildRequest = {
   name: string;
@@ -17,8 +19,9 @@ export type BuildRequest = {
 };
 
 export type QuoteDraft = {
-  parts: (QuotedPart & { landedCostCents: number })[];
+  parts: (QuotedPart & PartCost)[];
   costsVerified: true;
+  costBudget: QuoteCostBudget;
   shippingCents: number;
   taxCents: number;
   depositCents: number;
@@ -27,9 +30,10 @@ export type QuoteDraft = {
   notes?: string;
 };
 
-export type BuildQuote = Omit<QuoteDraft, 'parts' | 'costsVerified'> & {
+export type BuildQuote = Omit<QuoteDraft, 'parts' | 'costsVerified' | 'costBudget'> & {
   version: string;
-  parts: (QuotedPart & { landedCostCents?: number })[];
+  parts: (QuotedPart & Partial<PartCost>)[];
+  costBudget?: QuoteCostBudget;
   termsVersion?: string;
   termsSections?: TermsSection[];
   buildFeeCents: number;
@@ -45,7 +49,7 @@ export type StaffCheckoutPayment = {
   state: 'starting' | 'open' | 'paid' | 'retry';
 };
 type StaffCardPayment = { amountCents: number; processorReference: string };
-type PaymentConfirmation = { receiptUrl?: string; amountCents?: number; processorReference?: string };
+type PaymentConfirmation = { receiptUrl?: string; amountCents?: number; processorReference?: string; processorPaidAt?: string };
 
 export type BuildOrder = {
   id: string;
@@ -83,7 +87,7 @@ export type OrderAction =
   | { action: 'quote'; quote: QuoteDraft; depositLink?: string; depositLinkExpiresOnTime?: boolean; previousDepositLinkVoided?: boolean }
   | { action: 'accept'; termsAccepted: true; quoteVersion: string; termsVersion: string }
   | { action: 'depositLink'; url: string; depositLinkExpiresOnTime?: boolean; previousDepositLinkVoided?: boolean }
-  | { action: 'verifyQuoteCosts'; landedCostCents: number[]; costsVerified: true }
+  | { action: 'verifyQuoteCosts'; partCosts: PartCost[]; costBudget: QuoteCostBudget; costsVerified: true }
   | ({ action: 'confirmDeposit' } & PaymentConfirmation)
   | { action: 'uploadPhoto'; name: string; data: string }
   | { action: 'ready'; testSummary: string; balanceLink?: string; pickupDetails?: string }

@@ -19,7 +19,8 @@ function fixture(options = {}) {
   }));
   const request = { requestId: randomUUID(), name: 'Test Customer', email: 'customer@example.test', fulfillment: 'shipping',
     country: 'US', postalCode: '48473', allowTestedParts: true, parts: [{ category: 'gpu', model: 'Exact order GPU', specialOrder: true }] };
-  const quote = { parts: [{ category: 'gpu', model: 'Exact order GPU', condition: 'tested-used', priceCents: 120_000, landedCostCents: 110_000 }],
+  const quote = { parts: [{ category: 'gpu', model: 'Exact order GPU', condition: 'tested-used', priceCents: 120_000, landedCostCents: 110_000, costEvidence: 'Inventory hold GPU-123' }],
+    costBudget: { shippingCostCents: 4000, otherCostCents: 10_000, paymentFeeReserveCents: 8000 },
     costsVerified: true, shippingCents: 4500, taxCents: 2500, depositCents: 40_000, expiresOn: '2026-12-08', readyBy: '2026-12-14' };
   return { call, request, quote, setTime: value => { time = value; } };
 }
@@ -102,7 +103,7 @@ test('submission retry is idempotent and simultaneous updates cannot overwrite e
 });
 
 test('iPOSpays card confirmation matches an accepted amount and keeps each phase separate', async () => {
-  const { call, request, quote } = fixture();
+  const { call, request, quote, setTime } = fixture();
   const submitted = await call('POST', request);
   assert.equal(submitted.status, 201);
   const { orderId, accessToken } = await submitted.json();
@@ -111,19 +112,32 @@ test('iPOSpays card confirmation matches an accepted amount and keeps each phase
   const read = async token => (await (await call('GET', undefined, token, query)).json()).order;
   const depositLink = 'https://pay.ipospays.com/externalPay?t=fixture-only-deposit';
   const deposit = { amountCents: quote.depositCents, processorReference: '0001-CardDeposit' };
-  const published = await patch({ action: 'quote', quote, depositLink, depositLinkExpiresOnTime: true });
+  const processorPaidAt = '2026-12-07T17:20:00.000Z';
+  const confirmation = { action: 'confirmDeposit', ...deposit, processorPaidAt };
+  const attachDeposit = { action: 'depositLink', url: depositLink, depositLinkExpiresOnTime: true };
+  assert.equal((await patch({ action: 'quote', quote, depositLink, depositLinkExpiresOnTime: true })).status, 409);
+  const published = await patch({ action: 'quote', quote });
   assert.equal(published.status, 200);
   const { version, totalCents } = (await published.json()).order.quote;
+  assert.equal((await patch(attachDeposit)).status, 409);
   assert.equal((await patch({ action: 'accept', termsAccepted: true, termsVersion: terms.version, quoteVersion: version }, accessToken)).status, 200);
+  assert.equal((await patch(attachDeposit)).status, 200);
   assert.equal((await read(accessToken)).depositLink, depositLink);
-  assert.equal((await patch({ action: 'confirmDeposit', ...deposit }, accessToken)).status, 403);
+  assert.equal((await patch({ ...attachDeposit, url: `${depositLink}&source=alternate`, previousDepositLinkVoided: true })).status, 409);
+  assert.equal((await patch(confirmation, accessToken)).status, 403);
   assert.equal((await patch({ action: 'confirmDeposit' })).status, 400);
-  assert.equal((await patch({ action: 'confirmDeposit', ...deposit, processorReference: 'id\nextra data' })).status, 400);
-  assert.equal((await patch({ action: 'confirmDeposit', ...deposit, amountCents: deposit.amountCents - 1 })).status, 422);
+  assert.equal((await patch({ ...confirmation, processorReference: 'id\nextra data' })).status, 400);
+  assert.equal((await patch({ ...confirmation, amountCents: deposit.amountCents - 1 })).status, 422);
+  assert.equal((await patch({ ...confirmation, processorPaidAt: undefined })).status, 422);
+  assert.equal((await patch({ ...confirmation, processorPaidAt: '2026-12-07T15:59:59.000Z' })).status, 422);
+  assert.equal((await patch(confirmation)).status, 422);
   assert.equal((await read(accessToken)).status, 'accepted');
-  assert.equal((await patch({ action: 'confirmDeposit', ...deposit })).status, 200);
+  setTime('2026-12-09T05:00:00.000Z');
+  assert.equal((await patch({ ...confirmation, processorPaidAt: '2026-12-09T05:00:00.000Z' })).status, 422);
+  assert.equal((await patch(confirmation)).status, 200);
   assert.deepEqual((await read(adminKey)).staffCardPayments, { deposit });
   assert.equal((await read(accessToken)).staffCardPayments, undefined);
+  assert.equal((await read(accessToken)).depositPaidAt, processorPaidAt);
 
   const reusedDeposit = `${depositLink}&source=alternate#other`;
   assert.equal((await patch({ action: 'uploadPhoto', name: 'Finished tower', data: png })).status, 200);
@@ -210,7 +224,7 @@ test('quote intake availability is read-only and unavailable intake rejects new 
   assert.deepEqual(await (await fixture().call('GET', undefined, undefined, availability)).json(), { acceptsRequests: true });
 });
 
-test('published prices require current supplier cost confirmation and meet the per-part profit floor', async () => {
+test('published prices require evidence and cover every requested part and all order costs', async () => {
   const store = createMemoryBuildStore();
   const { call, request, quote } = fixture({ store });
   const { orderId, accessToken } = await (await call('POST', request)).json();
@@ -218,7 +232,15 @@ test('published prices require current supplier cost confirmation and meet the p
   const publish = (draft, fields = {}) => call('PATCH', { action: 'quote', quote: draft, ...fields }, adminKey, query);
   assert.equal((await publish({ ...quote, costsVerified: false })).status, 422);
   assert.equal((await publish({ ...quote, parts: quote.parts.map(part => ({ ...part, landedCostCents: undefined })) })).status, 400);
+  assert.equal((await publish({ ...quote, parts: quote.parts.map(part => ({ ...part, landedCostCents: 0 })) })).status, 400);
+  assert.equal((await publish({ ...quote, parts: quote.parts.map(part => ({ ...part, costEvidence: ' ' })) })).status, 422);
+  assert.equal((await publish({ ...quote, parts: quote.parts.map(part => ({ ...part, category: 'cpu' })) })).status, 422);
   assert.equal((await publish({ ...quote, parts: quote.parts.map(part => ({ ...part, priceCents: 115_499 })) })).status, 422);
+  assert.equal((await publish({ ...quote, costBudget: undefined })).status, 400);
+  assert.equal((await publish({ ...quote, costBudget: { ...quote.costBudget, shippingCostCents: 4501 } })).status, 422);
+  assert.equal((await publish({ ...quote, costBudget: { ...quote.costBudget, shippingCostCents: 0 } })).status, 422);
+  assert.equal((await publish({ ...quote, costBudget: { ...quote.costBudget, paymentFeeReserveCents: 7194 } })).status, 422);
+  assert.equal((await publish({ ...quote, costBudget: { ...quote.costBudget, otherCostCents: 30_000 } })).status, 422);
   assert.equal((await publish({ ...quote, expiresOn: '2026-12-09' })).status, 422);
   const depositLink = 'https://checkout.example.test/invoice/deposit';
   assert.equal((await publish(quote, { depositLink })).status, 422);
@@ -227,6 +249,8 @@ test('published prices require current supplier cost confirmation and meet the p
   const staff = (await confirmed.json()).order;
   assert.equal(staff.pricingVerified, true);
   assert.equal(staff.quote.parts[0].landedCostCents, 110_000);
+  assert.equal(staff.quote.parts[0].costEvidence, quote.parts[0].costEvidence);
+  assert.deepEqual(staff.quote.costBudget, quote.costBudget);
   assert.equal(staff.quote.costVerifiedOn, '2026-12-07');
   assert.equal(staff.quote.payByAt, '2026-12-09T05:00:00.000Z');
   const guest = (await (await call('GET', undefined, accessToken, query)).json()).order;
@@ -235,6 +259,8 @@ test('published prices require current supplier cost confirmation and meet the p
     assert.equal(customerView.pricingVerified, true);
     assert.equal(customerView.quote.parts[0].priceCents, 115_500);
     assert.equal(customerView.quote.parts[0].landedCostCents, undefined);
+    assert.equal(customerView.quote.parts[0].costEvidence, undefined);
+    assert.equal(customerView.quote.costBudget, undefined);
     assert.equal(customerView.quote.costVerifiedOn, undefined);
   }
 });
@@ -285,10 +311,12 @@ test('legacy quotes cannot take new payments without verifying the accepted econ
     depositLink, depositLinkExpiresOnTime: true })).json();
   const accept = { action: 'accept', termsAccepted: true, termsVersion: terms.version, quoteVersion: initial.quote.version };
   const entry = await store.getOrder(orderId);
-  delete entry.order.quote.pricingVersion;
+  entry.order.quote.pricingVersion = 1;
   delete entry.order.quote.costVerifiedOn;
   delete entry.order.quote.payByAt;
   delete entry.order.quote.parts[0].landedCostCents;
+  delete entry.order.quote.parts[0].costEvidence;
+  delete entry.order.quote.costBudget;
   await store.putOrder(entry.order, entry.etag);
   assert.equal((await patch(accept, accessToken)).status, 409);
   assert.equal((await patch({ action: 'depositLink', url: depositLink, depositLinkExpiresOnTime: true })).status, 409);
@@ -308,8 +336,10 @@ test('legacy quotes cannot take new payments without verifying the accepted econ
   setTime('2026-12-12T12:00:00Z');
   assert.equal((await (await call('GET', undefined, accessToken, query)).json()).order.balanceLink, undefined);
   assert.equal((await patch({ action: 'confirmBalance' })).status, 409);
-  const verify = { action: 'verifyQuoteCosts', costsVerified: true, landedCostCents: [110_000] };
-  assert.equal((await patch({ ...verify, landedCostCents: [120_001] })).status, 422);
+  const partCosts = [{ landedCostCents: 110_000, costEvidence: 'Original GPU invoice' }];
+  const verify = { action: 'verifyQuoteCosts', costsVerified: true, partCosts, costBudget: quote.costBudget };
+  assert.equal((await patch({ ...verify, partCosts: [{ ...partCosts[0], landedCostCents: 120_001 }] })).status, 422);
+  assert.equal((await patch({ ...verify, costBudget: { ...quote.costBudget, otherCostCents: 30_000 } })).status, 422);
   const result = await patch(verify);
   assert.equal(result.status, 200);
   const { order: updated } = await result.json();
@@ -464,7 +494,8 @@ test('pickup can collect the balance at handoff and reuse instructions at comple
   const { orderId, accessToken } = await submitted.json();
   const query = `?id=${orderId}`;
   assert.equal((await call('PATCH', { action: 'quote', quote }, adminKey, query)).status, 400);
-  const published = await call('PATCH', { action: 'quote', quote: { ...quote, shippingCents: 0 },
+  const published = await call('PATCH', { action: 'quote', quote: { ...quote, shippingCents: 0,
+    costBudget: { ...quote.costBudget, shippingCostCents: 0 } },
     depositLink: 'https://checkout.example.test/invoice/deposit', depositLinkExpiresOnTime: true }, adminKey, query);
   const quoteVersion = (await published.json()).order.quote.version;
   assert.equal((await call('PATCH', { action: 'accept', termsAccepted: true, termsVersion: terms.version, quoteVersion }, accessToken, query)).status, 200);
