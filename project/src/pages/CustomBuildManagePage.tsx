@@ -2,9 +2,11 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowUpRight, LockKeyhole, RefreshCw } from 'lucide-react';
 import ActionLink from '../components/ui/ActionLink';
 import { buttonBaseClass, buttonSizeClasses, buttonToneClasses } from '../components/ui/siteStyles';
-import { formatDate, getOrder, getOrders, privateOrderPath, statusLabels, updateOrder, type BuildOrder, type OrderAction, type OrderSummary, type StaffCheckoutPayment } from '../custom-build/api';
+import { formatDate, formatQuoteDeadline, getOrder, getOrders, privateOrderPath, statusLabels, updateOrder, type BuildOrder, type OrderAction, type OrderSummary, type StaffCheckoutPayment } from '../custom-build/api';
 import { FulfillmentDetails, OrderField, QuoteSummary } from '../custom-build/OrderSummary';
 import { categoryLabel, inputClass, sheetClass } from '../custom-build/orderStyles';
+import { formatMoney } from '../custom-build/catalog';
+import { isIpospaysLink } from '../custom-build/iposPayments';
 import QuoteEditor from '../custom-build/QuoteEditor';
 import { getAccount } from '../custom-build/customerAccount';
 import { useAuth } from '../auth/AuthProvider';
@@ -42,6 +44,36 @@ function CheckoutPayments({ payments }: { payments: NonNullable<BuildOrder['staf
       </dl>
     </section>
   );
+}
+
+function CardSaleInstructions({ cents, deadline }: { cents: number; deadline?: string }) {
+  return (
+    <div className="mt-3 space-y-1.5 text-sm text-purple-100">
+      <p>In CloudPOS, choose Quick Pay → Send Payment Link → Sale. Enter <strong className="text-white">{formatMoney(cents)}</strong> and match the final total in USD.</p>
+      {deadline && <p>The deposit link must expire by <strong className="text-white">{deadline}</strong>. If the one-day link would run past that time, refresh the quote before sending it.</p>}
+      <ActionLink href="https://portal.ipospays.com/" external size="sm" variant="secondary">Open iPOSpays <ArrowUpRight className="h-4 w-4" aria-hidden="true" /></ActionLink>
+    </div>
+  );
+}
+
+function CardConfirmationFields({ disabled }: { disabled: boolean }) {
+  return (
+    <>
+      <p className="text-sm text-purple-100">Open the invoice in CloudPOS and view the matching approved sale. Enter the USD total charged and the processor’s transaction reference.</p>
+      <OrderField label="Amount charged ($)"><input name="amountCharged" className={inputClass} type="number" min="0.01" step="0.01" required disabled={disabled} /></OrderField>
+      <OrderField label="iPOSpays transaction reference"><input name="processorReference" className={inputClass} type="text" maxLength={100} autoComplete="off" required disabled={disabled} /></OrderField>
+    </>
+  );
+}
+
+function confirmationDetails(form: FormData) {
+  return {
+    receiptUrl: String(form.get('receiptUrl') ?? '').trim() || undefined,
+    ...(form.has('amountCharged') ? {
+      amountCents: Math.round(Number(form.get('amountCharged')) * 100),
+      processorReference: String(form.get('processorReference') ?? '').trim(),
+    } : {}),
+  };
 }
 
 function errorText(error: unknown) {
@@ -110,6 +142,7 @@ function OrderActions({ order, busy, save, setError }: { order: BuildOrder; busy
     return (
     <section className={sheetClass} aria-label="Deposit payment">
       <h2 className="text-xl font-semibold">Deposit payment</h2>
+      {quoteCurrent && order.quote && <CardSaleInstructions cents={order.quote.depositCents} deadline={formatQuoteDeadline(order.quote)} />}
       {quoteCurrent ? (
         <form className="mt-4 grid gap-3" onSubmit={event => submit(event, form => ({
           action: 'depositLink', url: String(form.get('url')),
@@ -127,8 +160,9 @@ function OrderActions({ order, busy, save, setError }: { order: BuildOrder; busy
           <button className={`${secondaryButton} w-fit`} disabled={disabled}>Save deposit link</button>
         </form>
       ) : <p className="mt-2 text-sm text-purple-100">Verify any previous payment in your dashboard. For a new payment, publish a refreshed quote.</p>}
-      {order.pricingVerified && order.depositLink && <form className="mt-4 grid gap-3 border-t border-purple-300/25 pt-4" onSubmit={event => submit(event, form => ({ action: 'confirmDeposit', receiptUrl: String(form.get('receiptUrl')).trim() || undefined }))}>
+      {order.pricingVerified && order.depositLink && <form className="mt-4 grid gap-3 border-t border-purple-300/25 pt-4" onSubmit={event => submit(event, form => ({ action: 'confirmDeposit', ...confirmationDetails(form) }))}>
         <p className="text-sm text-purple-100">Confirm after checking the amount, order, and transaction time in the payment dashboard.</p>
+        {isIpospaysLink(order.depositLink) && <CardConfirmationFields disabled={disabled} />}
         <OrderField label="Processor receipt link (optional)"><input className={inputClass} type="url" name="receiptUrl" disabled={disabled} /></OrderField>
         <button type="submit" className={`${primaryButton} w-fit`} disabled={disabled}>Confirm deposit received</button>
       </form>}
@@ -164,11 +198,10 @@ function OrderActions({ order, busy, save, setError }: { order: BuildOrder; busy
         </form>
       )}
       <form className="mt-4 grid gap-3" onSubmit={event => submit(event, form => ({
-        action: 'ready', testSummary: String(form.get('testSummary')), balanceLink: String(form.get('balanceLink')).trim() || undefined,
+        action: 'ready', testSummary: String(form.get('testSummary')),
         pickupDetails: pickup ? String(form.get('pickupDetails')).trim() || undefined : undefined,
       }))}>
         <OrderField label="Test summary"><textarea name="testSummary" className={inputClass} rows={4} required maxLength={1500} disabled={disabled} /></OrderField>
-        <OrderField label={order.managedCheckout || pickup ? 'Manual payment link (optional)' : 'Hosted balance link'}><input name="balanceLink" type="url" className={inputClass} required={!pickup && !order.managedCheckout} disabled={disabled} /></OrderField>
         {pickup && <OrderField label="Pickup instructions"><textarea name="pickupDetails" className={inputClass} rows={2} maxLength={500} disabled={disabled} /></OrderField>}
         <button className={`${primaryButton} w-fit`} disabled={disabled || !order.photos?.length}>Publish photos and test results</button>
       </form>
@@ -178,11 +211,24 @@ function OrderActions({ order, busy, save, setError }: { order: BuildOrder; busy
   if (order.status === 'ready') return (
     <section aria-label="Balance payment" className={sheetClass}>
       <h2 className="text-xl font-semibold">Balance payment</h2>
-      <p className="mt-2 text-sm text-purple-100">Confirm the remaining payment in your payment dashboard or at the register before releasing the PC.</p>
-      <form className="mt-4 grid gap-3" onSubmit={event => submit(event, form => ({ action: 'confirmBalance', receiptUrl: String(form.get('receiptUrl')).trim() || undefined }))}>
-        <OrderField label="Processor receipt link (optional)"><input className={inputClass} type="url" name="receiptUrl" disabled={disabled} /></OrderField>
-        <button type="submit" className={`${primaryButton} w-fit`} disabled={disabled}>Confirm balance received</button>
+      {order.quote && <CardSaleInstructions cents={order.quote.totalCents - order.quote.depositCents} />}
+      <form className="mt-4 grid gap-3" onSubmit={event => submit(event, form => ({
+        action: 'balanceLink', url: String(form.get('url')), previousBalanceLinkVoided: form.has('retiredLink'),
+      }))}>
+        <OrderField label="Hosted balance link"><input className={inputClass} type="url" name="url" required disabled={disabled} /></OrderField>
+        {order.balanceLink && <label className="flex items-start gap-2 text-sm text-purple-100">
+          <input type="checkbox" name="retiredLink" required disabled={disabled} className="mt-1" />
+          The previous link is unpaid and expired or voided at the provider.
+        </label>}
+        <button className={`${secondaryButton} w-fit`} disabled={disabled}>Save balance link</button>
       </form>
+      {(pickup || order.balanceLink) && (
+        <form className="mt-4 grid gap-3 border-t border-purple-300/25 pt-4" onSubmit={event => submit(event, form => ({ action: 'confirmBalance', ...confirmationDetails(form) }))}>
+          {isIpospaysLink(order.balanceLink) && <CardConfirmationFields disabled={disabled} />}
+          <OrderField label="Processor receipt link (optional)"><input className={inputClass} type="url" name="receiptUrl" disabled={disabled} /></OrderField>
+          <button type="submit" className={`${primaryButton} w-fit`} disabled={disabled}>Confirm balance received</button>
+        </form>
+      )}
     </section>
   );
 
@@ -244,6 +290,20 @@ function StaffOrder({ order, orderLink, busy, save, setError }: {
         </details>
       )}
       {order.staffCheckout && <CheckoutPayments payments={order.staffCheckout} />}
+      {order.staffCardPayments && (
+        <section aria-label="iPOSpays card payments" className={sheetClass}>
+          <h2 className="text-xl font-semibold">iPOSpays card payments</h2>
+          <dl className="mt-3 space-y-3 text-sm text-purple-100">
+            {(['deposit', 'balance'] as const).map(phase => {
+              const payment = order.staffCardPayments?.[phase];
+              return payment && <div key={phase}>
+                <dt className="font-semibold text-white">{phase === 'deposit' ? 'Deposit' : 'Balance'}</dt>
+                <dd>{formatMoney(payment.amountCents)} · <code className="break-all">{payment.processorReference}</code></dd>
+              </div>;
+            })}
+          </dl>
+        </section>
+      )}
       <OrderActions key={order.status} order={order} busy={busy} save={save} setError={setError} />
       {order.quote && <QuoteSummary quote={order.quote} fulfillment={request.fulfillment} />}
       {(order.status === 'completed' || order.pickupDetails) && <FulfillmentDetails order={order} />}

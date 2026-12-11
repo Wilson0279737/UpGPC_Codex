@@ -8,6 +8,7 @@ import { BuildTerms, FulfillmentDetails, QuoteSummary } from '../custom-build/Or
 import { OrderStatement, PaymentRecord } from '../custom-build/OrderBilling';
 import { sheetClass } from '../custom-build/orderStyles';
 import { formatMoney } from '../custom-build/catalog';
+import { isIpospaysLink } from '../custom-build/iposPayments';
 import { checkoutPath } from '../custom-build/checkout';
 import terms from '../../shared/custom-build-terms.json';
 
@@ -157,7 +158,12 @@ const CustomBuildOrderPage = () => {
               <h2 className="flex items-center gap-2 text-xl font-semibold"><CheckCircle2 className="h-5 w-5 text-purple-300" aria-hidden="true" /> {statusLabels[order.status]}</h2>
               {nextSteps[order.status] && <p className="mt-2 text-sm leading-relaxed text-purple-100">{nextSteps[order.status]}</p>}
               {order.status === 'accepted' && quote && priceIsCurrent && (order.depositLink ?
-                <ActionLink href={order.depositLink} external className="mt-4">Pay {formatMoney(quote.depositCents)} deposit</ActionLink> :
+                <>
+                  <ActionLink href={order.depositLink} external className="mt-4">
+                    Pay {formatMoney(quote.depositCents)} deposit{isIpospaysLink(order.depositLink) ? ' by card' : ''}
+                  </ActionLink>
+                  {isIpospaysLink(order.depositLink) && <p className="mt-2 text-sm text-purple-100">Credit and debit card checkout opens in a new tab on iPOSpays.</p>}
+                </> :
                 order.managedCheckout && access ? <ActionLink href={checkoutPath(access.id, access.token)} className="mt-4">Pay {formatMoney(quote.depositCents)} deposit</ActionLink> :
                   <p className="mt-2 text-sm text-purple-100">The shop is preparing your secure deposit link. It will appear here.</p>)}
               {order.status === 'accepted' && !priceIsCurrent && (
@@ -170,6 +176,7 @@ const CustomBuildOrderPage = () => {
                 <>
                   <p className="mt-2 text-sm text-purple-100">Review your build photos and test summary below. Your balance is {formatMoney(quote.totalCents - quote.depositCents)}.</p>
                   {order.pricingVerified && !order.balanceLink && !order.managedCheckout && order.request.fulfillment === 'pickup' && <p className="mt-2 text-sm text-purple-100">You can pay the balance when you pick up your PC.</p>}
+                  {order.pricingVerified && !order.balanceLink && order.request.fulfillment === 'shipping' && <p className="mt-2 text-sm text-purple-100">The shop will post your payment link here before shipping.</p>}
                   {!order.pricingVerified && <p className="mt-2 text-sm text-purple-100">The shop is verifying costs before collecting your balance.</p>}
                 </>
               )}
@@ -182,7 +189,14 @@ const CustomBuildOrderPage = () => {
                   {photos.map(photo => <PrivatePhoto key={`${order.id}.${photo.id}`} orderId={order.id} token={access.token} photo={photo} />)}
                 </div>
                 {order.testSummary && <div className="mt-4"><h3 className="font-semibold">Test summary</h3><p className="mt-1 whitespace-pre-wrap break-words text-sm text-purple-100">{order.testSummary}</p></div>}
-                {order.status === 'ready' && order.pricingVerified && order.balanceLink && <ActionLink href={order.balanceLink} external className="mt-4">Pay remaining balance</ActionLink>}
+                {order.status === 'ready' && order.pricingVerified && order.balanceLink && (
+                  <>
+                    <ActionLink href={order.balanceLink} external className="mt-4">
+                      Pay remaining balance{isIpospaysLink(order.balanceLink) ? ' by card' : ''}
+                    </ActionLink>
+                    {isIpospaysLink(order.balanceLink) && <p className="mt-2 text-sm text-purple-100">Credit and debit card checkout opens in a new tab on iPOSpays.</p>}
+                  </>
+                )}
                 {order.status === 'ready' && order.pricingVerified && !order.balanceLink && order.managedCheckout && <ActionLink href={checkoutPath(access.id, access.token)} className="mt-4">Pay remaining balance</ActionLink>}
               </section>
             )}

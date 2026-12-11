@@ -188,6 +188,7 @@ test('an expired price blocks new payment but lets the authorized customer verif
   assert.equal((await admin(access.id, { action: 'uploadPhoto', name: 'Build photo', data: photo })).status, 200);
   assert.equal((await admin(access.id, { action: 'ready', testSummary: 'Tests passed.' })).status, 200);
   assert.equal((await submitCheckout(access, { action: 'start', method: 'card-wallet' })).status, 200);
+  assert.equal((await admin(access.id, { action: 'balanceLink', url: manualLink })).status, 409);
   assert.equal(createCalls[1].allowCapture, true);
 });
 
@@ -198,7 +199,7 @@ test('an exact-order Mega Payments link excludes managed checkout for the same p
   assert.deepEqual(await (await checkoutCall(access)).json(), { phase: null, methods: [] });
   assert.equal((await submitCheckout(access, { action: 'start', method: 'paypal' })).status, 409);
   assert.equal(createCalls.length, 0);
-  assert.equal((await admin(access.id, { action: 'confirmDeposit' })).status, 200);
+  assert.equal((await admin(access.id, { action: 'confirmDeposit', amountCents: 40_000, processorReference: 'MEGA-FIXTURE-ID' })).status, 200);
 });
 
 test('shipped orders use the fixed-amount manual workflow', async () => {

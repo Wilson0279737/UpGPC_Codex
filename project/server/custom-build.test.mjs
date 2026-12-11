@@ -101,6 +101,62 @@ test('submission retry is idempotent and simultaneous updates cannot overwrite e
   assert.deepEqual(attempts.map(response => response.status).sort(), [200, 409]);
 });
 
+test('iPOSpays card confirmation matches an accepted amount and keeps each phase separate', async () => {
+  const { call, request, quote } = fixture();
+  const submitted = await call('POST', request);
+  assert.equal(submitted.status, 201);
+  const { orderId, accessToken } = await submitted.json();
+  const query = `?id=${orderId}`;
+  const patch = (body, token = adminKey) => call('PATCH', body, token, query);
+  const read = async token => (await (await call('GET', undefined, token, query)).json()).order;
+  const depositLink = 'https://pay.ipospays.com/externalPay?t=fixture-only-deposit';
+  const deposit = { amountCents: quote.depositCents, processorReference: '0001-CardDeposit' };
+  const published = await patch({ action: 'quote', quote, depositLink, depositLinkExpiresOnTime: true });
+  assert.equal(published.status, 200);
+  const { version, totalCents } = (await published.json()).order.quote;
+  assert.equal((await patch({ action: 'accept', termsAccepted: true, termsVersion: terms.version, quoteVersion: version }, accessToken)).status, 200);
+  assert.equal((await read(accessToken)).depositLink, depositLink);
+  assert.equal((await patch({ action: 'confirmDeposit', ...deposit }, accessToken)).status, 403);
+  assert.equal((await patch({ action: 'confirmDeposit' })).status, 400);
+  assert.equal((await patch({ action: 'confirmDeposit', ...deposit, processorReference: 'id\nextra data' })).status, 400);
+  assert.equal((await patch({ action: 'confirmDeposit', ...deposit, amountCents: deposit.amountCents - 1 })).status, 422);
+  assert.equal((await read(accessToken)).status, 'accepted');
+  assert.equal((await patch({ action: 'confirmDeposit', ...deposit })).status, 200);
+  assert.deepEqual((await read(adminKey)).staffCardPayments, { deposit });
+  assert.equal((await read(accessToken)).staffCardPayments, undefined);
+
+  const reusedDeposit = `${depositLink}&source=alternate#other`;
+  assert.equal((await patch({ action: 'uploadPhoto', name: 'Finished tower', data: png })).status, 200);
+  const ready = { action: 'ready', testSummary: 'Tests passed.' };
+  assert.equal((await patch({ ...ready, balanceLink: reusedDeposit })).status, 409);
+  assert.equal((await patch(ready)).status, 200);
+  const readyOrder = await read(accessToken);
+  assert.equal(readyOrder.status, 'ready');
+  assert.equal(readyOrder.photos.length, 1);
+  assert.equal(readyOrder.balanceLink, undefined);
+  assert.equal((await patch({ action: 'confirmBalance' })).status, 409);
+  assert.equal((await patch({ action: 'balanceLink', url: reusedDeposit })).status, 409);
+
+  const firstBalance = 'https://pay.ipospays.com/externalPay?t=fixture-only-first-balance';
+  const balanceLink = 'https://pay.ipospays.com/externalPay?t=fixture-only-reissued-balance';
+  assert.equal((await patch({ action: 'balanceLink', url: firstBalance }, accessToken)).status, 403);
+  assert.equal((await patch({ action: 'balanceLink', url: firstBalance })).status, 200);
+  assert.equal((await patch({ action: 'balanceLink', url: balanceLink })).status, 409);
+  assert.equal((await patch({ action: 'balanceLink', url: `${firstBalance}&source=alternate`, previousBalanceLinkVoided: true })).status, 409);
+  assert.equal((await patch({ action: 'balanceLink', url: balanceLink, previousBalanceLinkVoided: true })).status, 200);
+  assert.equal((await read(accessToken)).balanceLink, balanceLink);
+
+  const balance = { amountCents: totalCents - deposit.amountCents, processorReference: '0002-CardBalance' };
+  assert.equal((await patch({ action: 'confirmBalance', ...balance, amountCents: balance.amountCents + 1 })).status, 422);
+  assert.equal((await patch({ action: 'confirmBalance', ...balance, processorReference: deposit.processorReference.toLowerCase() })).status, 409);
+  const results = await Promise.all([patch({ action: 'confirmBalance', ...balance }), patch({ action: 'confirmBalance', ...balance })]);
+  assert.deepEqual(results.map(response => response.status).sort(), [200, 409]);
+  const paid = await read(accessToken);
+  assert.equal(paid.status, 'paid');
+  assert.equal(paid.staffCardPayments, undefined);
+  assert.deepEqual((await read(adminKey)).staffCardPayments, { deposit, balance });
+});
+
 test('quote intake availability is read-only and unavailable intake rejects new orders before reading data', async () => {
   const store = createMemoryBuildStore();
   const availability = '?availability=1';
@@ -283,6 +339,7 @@ test('processor references are visible only in the authorized staff order detail
     deposit: { method: 'paypal', reference: 'PAYPAL-EXAMPLE', state: 'paid', url: 'https://example.test/private' },
     balance: { method: 'card-wallet', state: 'starting', amountCents: 10000 },
   };
+  entry.order.staffCardPayments = { deposit: { amountCents: 5000, processorReference: 'IPOSPAYS-EXAMPLE' } };
   await store.putOrder(entry.order, entry.etag);
   const query = `?id=${orderId}`;
   const staffOrder = (await (await call('GET', undefined, undefined, query, { 'x-fixture-user': 'staff' })).json()).order;
@@ -292,11 +349,13 @@ test('processor references are visible only in the authorized staff order detail
   });
   const guestOrder = (await (await call('GET', undefined, accessToken, query)).json()).order;
   assert.equal(guestOrder.staffCheckout, undefined);
+  assert.equal(guestOrder.staffCardPayments, undefined);
 
   const current = await store.getOrder(orderId);
   await store.putOrder({ ...current.order, customerAccountId: owner.id }, current.etag);
   const ownerOrder = (await (await call('GET', undefined, undefined, query, { 'x-fixture-user': 'owner' })).json()).order;
   assert.equal(ownerOrder.staffCheckout, undefined);
+  assert.equal(ownerOrder.staffCardPayments, undefined);
 });
 
 test('shipping, eligible part conditions, dates and allowed payment hosts are checked on the server', async () => {

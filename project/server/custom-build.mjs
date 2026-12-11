@@ -241,7 +241,8 @@ function allowedHostedLink(value, allowedHosts) {
 }
 
 const readList = (input) => (Array.isArray(input) ? input : input.split(',')).map(value => value.trim()).filter(Boolean);
-const buildPaymentHosts = (input) => new Set(['pay.ipospays.com', 'pay.stripe.com', ...readList(input).map(host => host.toLowerCase())]);
+const ipospaysHost = 'pay.ipospays.com';
+const buildPaymentHosts = (input) => new Set([ipospaysHost, 'pay.stripe.com', ...readList(input).map(host => host.toLowerCase())]);
 
 export function isManagedStaff(customer, staffIds = []) {
   return Boolean(customer && readList(staffIds).includes(customer.id));
@@ -266,6 +267,42 @@ function hostedLink(value, allowedHosts) {
   const result = allowedHostedLink(entered, allowedHosts);
   if (!result) fail('Use a secure link from the shop’s approved payment provider.');
   return result;
+}
+
+function ipospaysUrl(value) {
+  if (!URL.canParse(value)) return null;
+  const url = new URL(value);
+  return url.hostname === ipospaysHost ? url : null;
+}
+
+function samePaymentLink(first, second) {
+  if (!first || !second) return false;
+  if (first === second) return true;
+  const original = ipospaysUrl(first);
+  const next = ipospaysUrl(second);
+  const token = original?.searchParams.get('t');
+  return Boolean(original && next && (token ? token === next.searchParams.get('t') :
+    original.pathname === next.pathname && original.search === next.search));
+}
+
+function requireSeparateBalanceLink(order, link) {
+  if (samePaymentLink(order.depositLink, link)) fail('Use a separate payment link for the remaining balance.', 409);
+}
+
+function recordCardPayment(order, phase, body) {
+  if (!ipospaysUrl(order[phase === 'deposit' ? 'depositLink' : 'balanceLink'])) return;
+  const { depositCents, totalCents } = order.quote;
+  const amountCents = readCents(body.amountCents, 'amount collected', 1);
+  if (amountCents !== (phase === 'deposit' ? depositCents : totalCents - depositCents)) {
+    fail('The amount collected in iPOSpays must match this phase of the accepted quote.', 422);
+  }
+  const processorReference = readText(body.processorReference, 'Processor transaction ID', 100);
+  if (!/^[A-Za-z\d][A-Za-z\d._-]*$/.test(processorReference)) fail('Enter a valid iPOSpays transaction ID.');
+  const otherPhase = phase === 'deposit' ? 'balance' : 'deposit';
+  if (order.staffCardPayments?.[otherPhase]?.processorReference.toUpperCase() === processorReference.toUpperCase()) {
+    fail('That iPOSpays transaction was already recorded for this order.', 409);
+  }
+  order.staffCardPayments = { ...order.staffCardPayments, [phase]: { amountCents, processorReference } };
 }
 
 function requireDepositDeadline(expiresOnTime) {
@@ -355,6 +392,7 @@ function serializeOrder(order, admin, hosts, now = new Date()) {
     ...(balancePaidAt ? { balanceReceiptLink: allowedHostedLink(order.balanceReceiptLink, hosts) } : {}),
     ...(admin ? { accountLinked: Boolean(order.customerAccountId) } : {}),
     ...(staffCheckout ? { staffCheckout } : {}),
+    ...(admin && order.staffCardPayments ? { staffCardPayments: order.staffCardPayments } : {}),
     ...(admin && !order.customerAccountId && Number.isFinite(expires) ? { guestLinkExpiresAt: new Date(expires).toISOString() } : {}),
   };
 }
@@ -519,6 +557,7 @@ export function createBuildHandler({
           if (!hasAcceptedQuote(order) || !quoteHasVerifiedPricing(order.quote)) fail('Verify the quote and reconcile any payment with the processor before starting this build.', 409);
           if (hasOpenCheckout(order, 'deposit')) fail('An online deposit is in progress. Verify it through checkout.', 409);
           if (!order.depositLink) fail('Add the hosted deposit payment link first.', 409);
+          recordCardPayment(order, 'deposit', body);
           order.status = 'deposit_paid';
           order.depositPaidAt = now.toISOString();
           if (body.receiptUrl) order.depositReceiptLink = hostedLink(body.receiptUrl, hosts);
@@ -539,16 +578,37 @@ export function createBuildHandler({
           if (!hasAcceptedQuote(order) || !quoteHasVerifiedPricing(order.quote)) fail('Verify the accepted parts and landed costs before opening balance payment.', 409);
           if (!order.photos.length) fail('Upload a photo before marking the build ready.', 409);
           order.testSummary = readText(body.testSummary, 'Test summary', 2000);
-          if (order.request.fulfillment === 'shipping' || body.balanceLink) order.balanceLink = hostedLink(body.balanceLink, hosts);
+          if (body.balanceLink) {
+            const link = hostedLink(body.balanceLink, hosts);
+            requireSeparateBalanceLink(order, link);
+            order.balanceLink = link;
+          }
           if (order.request.fulfillment === 'pickup' && body.pickupDetails) {
             order.pickupDetails = readText(body.pickupDetails, 'Pickup instructions', 500);
           }
           order.status = 'ready';
           break;
+        case 'balanceLink': {
+          requireStatus(order, 'ready');
+          if (!hasAcceptedQuote(order) || !quoteHasVerifiedPricing(order.quote)) fail('Verify the accepted parts and landed costs before opening balance payment.', 409);
+          if (hasOpenCheckout(order, 'balance')) fail('An online balance payment is in progress. Verify it before replacing the payment link.', 409);
+          const link = hostedLink(body.url, hosts);
+          requireSeparateBalanceLink(order, link);
+          if (link === order.balanceLink && body.previousBalanceLinkVoided !== true) return json({ order: visibleOrder(order, admin) });
+          if (samePaymentLink(order.balanceLink, link)) fail('Create a new provider link for the balance.', 409);
+          if (order.balanceLink && body.previousBalanceLinkVoided !== true) {
+            fail('Verify the previous balance link is retired and unpaid in the provider dashboard before replacing it.', 409);
+          }
+          order.balanceLink = link;
+          break;
+        }
         case 'confirmBalance':
           requireStatus(order, 'ready');
           if (!hasAcceptedQuote(order) || !quoteHasVerifiedPricing(order.quote)) fail('Verify the accepted parts and landed costs before confirming the balance.', 409);
           if (hasOpenCheckout(order, 'balance')) fail('An online balance payment is in progress. Verify it through checkout.', 409);
+          if (order.request.fulfillment === 'shipping' && !order.balanceLink) fail('Add the hosted balance payment link first.', 409);
+          requireSeparateBalanceLink(order, order.balanceLink);
+          recordCardPayment(order, 'balance', body);
           order.status = 'paid';
           order.balancePaidAt = now.toISOString();
           if (body.receiptUrl) order.balanceReceiptLink = hostedLink(body.receiptUrl, hosts);

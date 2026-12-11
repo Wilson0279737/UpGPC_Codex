@@ -44,6 +44,8 @@ export type StaffCheckoutPayment = {
   reference?: string;
   state: 'starting' | 'open' | 'paid' | 'retry';
 };
+type StaffCardPayment = { amountCents: number; processorReference: string };
+type PaymentConfirmation = { receiptUrl?: string; amountCents?: number; processorReference?: string };
 
 export type BuildOrder = {
   id: string;
@@ -64,6 +66,7 @@ export type BuildOrder = {
   managedCheckout?: boolean;
   pricingVerified?: boolean;
   staffCheckout?: Partial<Record<'deposit' | 'balance', StaffCheckoutPayment>>;
+  staffCardPayments?: Partial<Record<'deposit' | 'balance', StaffCardPayment>>;
   termsVersion?: string;
   acceptedTerms?: TermsSection[];
   testSummary?: string;
@@ -81,10 +84,11 @@ export type OrderAction =
   | { action: 'accept'; termsAccepted: true; quoteVersion: string; termsVersion: string }
   | { action: 'depositLink'; url: string; depositLinkExpiresOnTime?: boolean; previousDepositLinkVoided?: boolean }
   | { action: 'verifyQuoteCosts'; landedCostCents: number[]; costsVerified: true }
-  | { action: 'confirmDeposit'; receiptUrl?: string }
+  | ({ action: 'confirmDeposit' } & PaymentConfirmation)
   | { action: 'uploadPhoto'; name: string; data: string }
   | { action: 'ready'; testSummary: string; balanceLink?: string; pickupDetails?: string }
-  | { action: 'confirmBalance'; receiptUrl?: string }
+  | { action: 'balanceLink'; url: string; previousBalanceLinkVoided?: boolean }
+  | ({ action: 'confirmBalance' } & PaymentConfirmation)
   | { action: 'renewGuestLink' }
   | { action: 'complete'; tracking?: string; pickupDetails?: string }
   | { action: 'close'; reason: string };

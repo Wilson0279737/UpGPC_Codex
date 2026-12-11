@@ -119,6 +119,7 @@ export default function QuoteEditor({ order, busy, onSave }: {
         <OrderField label={pickup ? 'Pickup-ready date' : 'Ships by'}><input className={`${inputClass} [color-scheme:dark]`} type="date" required value={readyBy} onChange={event => setReadyBy(event.target.value)} /></OrderField>
         <OrderField label="Last valid quote date (Michigan time)"><input className={`${inputClass} [color-scheme:dark]`} type="date" required min={today} max={nextDay} value={expiresOn} onChange={event => setExpiresOn(event.target.value)} /></OrderField>
         <div className="sm:col-span-2"><OrderField label="Hosted deposit link (optional)"><input className={inputClass} type="url" placeholder="https://" value={depositLink} onChange={event => setDepositLink(event.target.value)} /></OrderField></div>
+        <p className="text-sm text-purple-100 sm:col-span-2">If using iPOSpays, send the deposit link from CloudPOS after the customer accepts this quote.</p>
         {depositLink.trim() && <label className="flex items-start gap-2 text-sm text-purple-100 sm:col-span-2">
           <input type="checkbox" required checked={onTimeLink} onChange={event => setOnTimeLink(event.target.checked)} className="mt-1" />
           I verified that the hosted link is for this deposit and will expire by the quote deadline.
