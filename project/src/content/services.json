@@ -26,5 +26,55 @@
       "ctaLabel": "Browse Gaming PCs",
       "ctaPath": "/products"
     }
+  ],
+  "pages": [
+    {
+      "slug": "repairs",
+      "title": "Gaming PC & computer repair",
+      "description": "Get local help with computer faults, broken hardware, and performance problems in Swartz Creek.",
+      "body": "Tell us what your computer is doing and when the problem started. We can talk through troubleshooting and whether a repair or replacement makes sense for your situation. Contact the shop to discuss diagnostics, pricing, and the work you want considered.",
+      "steps": [
+        "Bring the PC model or a list of its parts, if you have it.",
+        "Describe the fault, recent changes, and any error messages.",
+        "Back up important files and ask about diagnostic charges and repair approval."
+      ],
+      "ctaLabel": "Discuss a repair"
+    },
+    {
+      "slug": "upgrades",
+      "title": "Gaming PC upgrades",
+      "description": "Plan a computer upgrade around your existing system, the games you play, and your budget.",
+      "body": "A useful upgrade starts with the parts you already have. Talk with the shop about your current processor, graphics card, memory, storage, and power supply so we can discuss compatible options. Ask about parts, labor, and the terms for your specific job.",
+      "steps": [
+        "Bring your existing specifications or contact us about identifying them.",
+        "Tell us which games or applications you use and what you want to improve.",
+        "Discuss compatibility, your budget, and the work to approve before proceeding."
+      ],
+      "ctaLabel": "Plan an upgrade"
+    },
+    {
+      "slug": "trade-ins",
+      "title": "Trade in your gaming PC",
+      "description": "Talk through a local PC trade-in at our Swartz Creek store.",
+      "body": "We accept trade-ins and can discuss moving from your current setup to another system. An offer depends on the computer and its evaluation. Share the specifications and condition with the shop, and browse current PCs to see what interests you.",
+      "steps": [
+        "Share the CPU, graphics card, memory, storage, and known problems.",
+        "Back up personal files and ask how to prepare your computer before handing it over.",
+        "Contact the shop about evaluation and any trade-in offer before making plans."
+      ],
+      "ctaLabel": "Ask about a trade-in"
+    },
+    {
+      "slug": "custom-builds",
+      "title": "Custom gaming PC builds",
+      "description": "Discuss a custom system with a real local PC shop in Swartz Creek.",
+      "body": "Tell us the games you play, your budget, and what you want from your next setup. We build custom systems and can talk through a parts plan with you. Contact the shop to confirm the quote, availability of parts, timing, and terms before ordering.",
+      "steps": [
+        "Set a budget and tell us about your games, applications, and monitor.",
+        "Mention any components you already own or a PC you want to trade in.",
+        "Review the proposed parts, total price, and applicable terms before authorizing an order."
+      ],
+      "ctaLabel": "Discuss your build"
+    }
   ]
 }

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { Archive, ArrowUpRight, Check, Clock3, Mail, Maximize2, Monitor, Phone, X } from 'lucide-react';
-import { formatPcPrice, type ListedProduct } from '../config/inventory';
+import { formatPcPrice, productPath, type ListedProduct } from '../config/inventory';
+import { Link } from 'react-router-dom';
 import { siteConfig } from '../config/site';
 import ProductSpecs from './ProductSpecs';
 
@@ -58,6 +59,7 @@ export default function ProductDetailsDialog({ product, onClose }: { product: Li
         <h2 id={titleId}>{product.title}</h2>{sold && <span className="pc-historical-label">Last advertised listing price</span>}<p className="pc-detail-price">{sold && typeof product.price !== 'number' ? 'Price not recorded' : formatPcPrice(product.price)}</p>
         <ProductSpecs product={product} /><p className="pc-detail-description">{product.description}</p>
         <div className="pc-detail-actions">
+          <Link className="pc-action pc-action--outline" to={productPath(product)}>View full PC page</Link>
           {product.marketplaceUrl && <a className={'pc-action ' + (sold || reserved ? 'pc-action--outline' : 'pc-action--primary')} href={product.marketplaceUrl} target="_blank" rel="noopener noreferrer">{sold ? 'Original Marketplace listing' : 'View on Facebook Marketplace'}<ArrowUpRight size={18} aria-hidden="true" /></a>}
           <a className={'pc-action ' + (product.marketplaceUrl && !sold && !reserved ? 'pc-action--outline' : 'pc-action--primary')} href={questionUrl}><Mail size={17} aria-hidden="true" />{sold || reserved ? 'Ask about similar PCs' : 'Ask about this PC'}</a>
           <a className="pc-call" href={siteConfig.phoneHref}><Phone size={15} aria-hidden="true" />{siteConfig.phone}</a>

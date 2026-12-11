@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const read = filename => readFile(path.join(root, filename), 'utf8');
+const site = JSON.parse(await read('src/content/site.json'));
+const services = JSON.parse(await read('src/content/services.json'));
+const inventory = JSON.parse(await read('src/content/catalog.generated.json'));
+const sold = JSON.parse(await read('src/content/sold.generated.json'));
+const routes = JSON.parse(await read('.prerender/routes.json'));
+const origin = 'https://upgradegamingpcs.com';
+const xml = await read('dist/sitemap.xml');
+assert.match(xml, /^<\?xml version="1\.0" encoding="UTF-8"\?>/);
+assert.match(xml, /<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">/);
+assert.match(xml, /<\/urlset>\s*$/);
+assert.doesNotMatch(xml, /<html|<div|<script/i);
+const sitemapUrls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
+const expectedUrls = [
+  ...['/', '/products', '/services', '/about', '/contact', '/visit', '/policies', '/experience'],
+  ...services.pages.map(service => `/services/${service.slug}`),
+  ...inventory.map(product => `/products/${product.id}`),
+].map(route => origin + route);
+assert.deepEqual([...sitemapUrls].sort(), [...expectedUrls].sort(), 'Sitemap must contain exactly the current canonical public pages.');
+assert.equal(new Set(sitemapUrls).size, sitemapUrls.length, 'No duplicate sitemap URLs.');
+assert.ok(!sitemapUrls.some(url => /\/account|\/admin/.test(url)), 'Private routes are excluded.');
+
+const decode = text => text.replace(/<!--[^]*?-->/g, '').replace(/&(?:amp|lt|gt|quot|#39|#x27);/g, entity => ({ '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&#x27;': "'" })[entity]);
+const pages = new Map();
+for (const route of routes) {
+  const html = await read(`dist/${route.filename}`);
+  const body = html.match(/<body>([\s\S]*)<\/body>/)?.[1] || '';
+  assert.match(body, /<h1(?:\s|>)/, `${route.pathname}: readable heading in initial HTML`);
+  assert.match(html, /<meta name="description" content="[^"]+"/);
+  assert.match(html, new RegExp(`<meta name="robots" content="${route.robots}"`));
+  assert.ok(!html.includes('<!--ssg-body-->'), `${route.pathname}: rendering placeholder was replaced`);
+  const jsonTags = [...html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)];
+  const graph = jsonTags.flatMap(match => JSON.parse(match[1])['@graph'] || []);
+  const publicDocument = !['/account', '/404'].includes(route.pathname);
+  assert.equal(jsonTags.length, publicDocument ? 1 : 0, `${route.pathname}: structured data count`);
+  if (publicDocument) {
+    assert.ok(html.includes(`<link rel="canonical" href="${origin}${route.pathname}"`), `${route.pathname}: correct canonical`);
+    const business = graph.find(node => node['@type'] === 'ElectronicsStore');
+    assert.ok(business, `${route.pathname}: valid store type`);
+    assert.equal(business.name, site.business.name);
+    assert.equal(business.address.streetAddress, site.business.streetAddress);
+    assert.equal(business.telephone.replace(/\D/g, '').slice(-10), site.business.phone.replace(/\D/g, '').slice(-10));
+    assert.ok(decode(body).includes(site.business.streetAddress), `${route.pathname}: business address is visible`);
+    assert.equal(business.openingHoursSpecification.length, site.business.openingHours.length);
+  } else {
+    assert.doesNotMatch(html, /<link rel="canonical"/);
+    assert.match(route.robots, /noindex/);
+  }
+  assert.ok(!graph.some(node => node['@type'] === 'ComputerStore'), 'Use a defined Schema.org business type.');
+  pages.set(route.pathname, { html, body: decode(body), graph, route });
+}
+
+for (const product of [...inventory, ...sold]) {
+  const pathname = `/products/${product.id}`;
+  const page = pages.get(pathname);
+  assert.ok(page, `${pathname}: product has its own document`);
+  assert.ok(page.body.includes(product.title), `${pathname}: product title is delivered in body HTML`);
+  for (const field of ['cpu', 'gpu', 'ram', 'storage']) if (product[field]) assert.ok(page.body.includes(product[field]), `${pathname}: ${field} is visible`);
+  const schema = page.graph.find(node => node['@type'] === 'Product');
+  assert.ok(schema, `${pathname}: Product data is present`);
+  assert.equal(schema.name, product.title);
+  assert.equal(schema.description, product.description);
+  assert.equal(schema.url, origin + pathname);
+  if (!product.condition) assert.ok(!schema.itemCondition && !schema.offers?.itemCondition, `${pathname}: unknown condition is not invented`);
+  else {
+    const expected = `https://schema.org/${{ new: 'NewCondition', used: 'UsedCondition', refurbished: 'RefurbishedCondition' }[product.condition]}`;
+    assert.equal(schema.itemCondition, expected);
+  }
+  if (!product.brand) assert.ok(!schema.brand, `${pathname}: unknown brand is not invented`);
+  if (product.status === 'sold') {
+    assert.ok(!schema.offers, `${pathname}: sold PC has no current Offer`);
+    assert.match(page.route.robots, /noindex/);
+    assert.ok(!sitemapUrls.includes(origin + pathname));
+  } else {
+    assert.ok(pages.get('/products').body.includes(`href="${pathname}"`), `${pathname}: crawlable link from inventory`);
+    if (typeof product.price === 'number') {
+      assert.equal(schema.offers.price, product.price);
+      assert.equal(schema.offers.priceCurrency, 'USD');
+      assert.equal(schema.offers.availability, `https://schema.org/${product.status === 'available' ? 'InStock' : 'OutOfStock'}`);
+      const price = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: Number.isInteger(product.price) ? 0 : 2 }).format(product.price);
+      assert.ok(page.body.includes(price), `${pathname}: schema price matches visible price`);
+    } else assert.ok(!schema.offers, `${pathname}: unknown price has no invented offer`);
+    const urlEntry = xml.match(new RegExp(`<url><loc>${origin}${pathname}</loc>(.*?)</url>`))?.[1];
+    assert.equal(urlEntry || '', product.updatedAt ? `<lastmod>${product.updatedAt}</lastmod>` : '', `${pathname}: modification date only from explicit content date`);
+  }
+}
+for (const service of services.pages) {
+  const pathname = `/services/${service.slug}`;
+  const page = pages.get(pathname);
+  assert.ok(page.body.includes(service.title));
+  assert.ok(page.body.includes(service.description));
+  assert.equal(page.graph.find(node => node['@type'] === 'Service')?.description, service.description);
+}
+// Lazy route styles must be delivered alongside prebuilt markup even when JS is
+// disabled; checking only the rendered body would miss an unstyled first load.
+const clientManifest = JSON.parse(await read('.prerender/client-manifest.json'));
+const experienceStyles = clientManifest['src/pages/ExperiencePage.tsx']?.css || [];
+assert.ok(experienceStyles.length, 'The browser manifest identifies the interactive showroom stylesheet.');
+const experienceHead = pages.get('/experience').html.match(/<head>([\s\S]*?)<\/head>/)?.[1] || '';
+const homeHead = pages.get('/').html.match(/<head>([\s\S]*?)<\/head>/)?.[1] || '';
+for (const stylesheet of experienceStyles) {
+  assert.ok(experienceHead.includes(`<link rel="stylesheet" href="/${stylesheet}"`), `${stylesheet}: linked in initial experience HTML`);
+  assert.ok((await read(`dist/${stylesheet}`)).trim().length, `${stylesheet}: referenced CSS file exists and contains styles`);
+  assert.ok(!homeHead.includes(`href="/${stylesheet}"`), `${stylesheet}: unrelated home page stays lightweight`);
+}
+const robots = await read('dist/robots.txt');
+assert.doesNotMatch(robots, /<html|<script/i);
+assert.match(robots, /User-agent: OAI-SearchBot\s+Allow: \/\s+Disallow: \/account\s+Disallow: \/admin/);
+assert.match(robots, /Sitemap: https:\/\/upgradegamingpcs\.com\/sitemap\.xml/);
+const redirects = await read('dist/_redirects');
+assert.doesNotMatch(redirects, /\/\*\s+\/index\.html\s+200/);
+assert.match(redirects, /\/\* \/404\.html 404/);
+assert.match(redirects, /\/account \/account\.html 200/);
+assert.match(redirects, /https:\/\/upgradegamingpcs\.com\/admin https:\/\/upgrade-gaming-pcs-staging\.netlify\.app\/admin\/ 302!/);
+console.log(`Static HTML verified: ${routes.length} documents, ${inventory.length} current products, ${sold.length} sold archives, ${services.pages.length} services, ${sitemapUrls.length} sitemap URLs. CMS values, Product/Offer/Service data, canonicals, private exclusions and 404 routing match.`);

@@ -5,10 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/prepare-content.mjs && vite",
-    "build": "node scripts/prepare-content.mjs && tsc -b && vite build",
+    "build": "node scripts/prepare-content.mjs && tsc -b && node scripts/build.mjs && node scripts/check-built-site.mjs",
     "lint": "eslint .",
-    "preview": "vite preview",
+    "preview": "node scripts/preview.mjs",
     "typecheck": "tsc -b",
+    "test:seo": "node scripts/check-built-site.mjs",
     "test:content": "node --test tests/content.test.mjs",
     "test:auth": "node --experimental-strip-types --test tests/auth-session.test.ts",
     "test": "node --experimental-strip-types --test tests/content.test.mjs tests/auth-session.test.ts"

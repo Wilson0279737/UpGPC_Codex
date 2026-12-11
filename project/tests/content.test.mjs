@@ -148,3 +148,29 @@ test('Marketplace check dates require an item link and a real calendar date',()=
   }
   assert.ok(productProblems({...pc,marketplaceVerifiedOn:'2026-11-15'}).some(e=>e.includes('Marketplace link')));
 });
+
+test('product condition is explicit and unknown conditions are never silently treated as new',()=>{
+  for (const condition of [undefined, '', 'new', 'used', 'refurbished']) assert.deepEqual(productProblems({...pc,condition}), []);
+  for (const condition of ['like new', 'unknown', false, {}]) assert.ok(productProblems({...pc,condition}).some(error=>error.includes('condition')));
+});
+
+test('content modification dates reject impossible dates rather than inventing sitemap dates',()=>{
+  assert.deepEqual(productProblems({...pc,updatedAt:'2024-02-29'}), []);
+  for (const updatedAt of ['2026-02-29','2026-04-31','tomorrow',false]) assert.ok(productProblems({...pc,updatedAt}).some(error=>error.includes('Content update date')));
+});
+
+test('opening schedules cannot be removed, overlap days, or contain invalid times',()=>{
+  for (const openingHours of [undefined,null,[],[{days:['Monday'],opens:'25:00',closes:'17:00'}],[{days:['Monday'],opens:'11:00',closes:'17:00'},{days:['Monday'],opens:'12:00',closes:'16:00'}]]) {
+    assert.ok(siteProblems({...site,business:{...site.business,openingHours}}).some(error=>/hours/i.test(error)));
+  }
+  assert.deepEqual(siteProblems(site),[]);
+});
+
+test('service page slugs remain safe and unique for generated links and files',()=>{
+  for (const slug of ['../account','custom?draft=true','https://example.com']) {
+    const changed=structuredClone(services);changed.pages[0].slug=slug;
+    assert.ok(servicesProblems(changed).some(error=>error.includes('addresses')));
+  }
+  const duplicate=structuredClone(services);duplicate.pages[1].slug=duplicate.pages[0].slug;
+  assert.ok(servicesProblems(duplicate).some(error=>error.includes('unique')));
+});

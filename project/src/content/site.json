@@ -6,11 +6,27 @@
     "city": "Swartz Creek",
     "state": "MI",
     "postalCode": "48473",
-    "hoursNote": "Visit our showroom to test gaming PCs. Call ahead to confirm current hours.",
+    "hoursNote": "Check Google Maps for holiday hours or changes.",
     "googleMapsUrl": "https://www.google.com/maps/place/Upgrade+Gaming+PCs+%2B+Computer+Repair/@42.957475,-83.8324749,17z/data=!3m1!4b1!4m6!3m5!1s0x88246f304b3af7fb:0xae6166c538ca04ed!8m2!3d42.957475!4d-83.8324749!16s%2Fg%2F11lw8tygg_?entry=ttu",
     "facebookUrl": "https://www.facebook.com/profile.php?id=61565010745151",
     "marketplaceUrl": "https://www.facebook.com/marketplace/profile/100086538835294/",
-    "mapEmbedUrl": "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2919.986974969934!2d-83.83504982347331!3d42.95747889714901!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x88246f304b3af7fb%3A0xae6166c538ca04ed!2sUpgrade%20Gaming%20PCs%20%2B%20Computer%20Repair!5e0!3m2!1sen!2sus!4v1751560682135!5m2!1sen!2sus"
+    "mapEmbedUrl": "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2919.986974969934!2d-83.83504982347331!3d42.95747889714901!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x88246f304b3af7fb%3A0xae6166c538ca04ed!2sUpgrade%20Gaming%20PCs%20%2B%20Computer%20Repair!5e0!3m2!1sen!2sus!4v1751560682135!5m2!1sen!2sus",
+    "name": "Upgrade Gaming PCs + Repair",
+    "openingHours": [
+      {
+        "days": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday",
+          "Saturday"
+        ],
+        "opens": "11:00",
+        "closes": "17:00"
+      }
+    ],
+    "hoursVerifiedOn": "2026-12-11"
   },
   "home": {
     "title": "Play before you pay.",
@@ -31,5 +47,12 @@
     "title": "Available PCs",
     "description": "Explore gaming PCs and everyday desktops. View a PC on Marketplace or call to arrange an in-store test.",
     "emptyMessage": "Our inventory changes regularly. Contact the shop or browse our Marketplace profile for current systems."
+  },
+  "policies": {
+    "warranty": "Contact the shop for the warranty duration, coverage, and exclusions that apply to your specific PC before purchase. Keep your receipt and ask for the applicable terms in writing.",
+    "repairs": "Contact the shop about your symptoms and ask about diagnostic charges, repair pricing, and approval of work before leaving your computer. Back up important files before bringing it in.",
+    "tradeIns": "Bring your current PC details to the shop to discuss a trade-in. Any offer depends on the system and its evaluation; contact us before making plans.",
+    "pickup": "Visit our Swartz Creek showroom to try a PC before purchasing. Call to confirm the system, price, availability, and pickup arrangements before making the trip.",
+    "shipping": "Contact the shop to confirm whether shipping or delivery is available for your specific purchase and what terms and charges apply."
   }
 }

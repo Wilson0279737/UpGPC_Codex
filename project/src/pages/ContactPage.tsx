@@ -1,3 +1,5 @@
+import BusinessHours from '../components/BusinessHours';
+import '../components/discovery.css';
 import { ArrowRight, ChevronDown, Mail, MapPin, Phone } from 'lucide-react';
 import { useId, useState } from 'react';
 import { siteConfig, siteContent } from '../config/site';
@@ -31,7 +33,7 @@ const ContactPage = () => {
             <div className="py-7">
               <h2 className="mb-3 flex items-center gap-3 text-sm font-medium text-purple-100"><MapPin className="h-4 w-4 text-purple-300" aria-hidden="true" />Visit in Swartz Creek</h2>
               <address className="text-xl not-italic font-semibold leading-relaxed">{siteConfig.streetAddress}<br />{siteConfig.city}, {siteConfig.state} {siteConfig.postalCode}</address>
-              <p className="mt-3 max-w-md text-sm leading-relaxed text-purple-100">{siteConfig.hoursNote}</p>
+              <h3 className="mt-5 font-semibold">Opening hours</h3><BusinessHours />
               <a href={siteConfig.googleMapsUrl} className="studio-inline-link mt-4">Get directions<ArrowRight className="h-4 w-4" aria-hidden="true" /></a>
             </div>
           </section>

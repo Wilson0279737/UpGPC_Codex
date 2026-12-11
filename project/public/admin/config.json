@@ -35,6 +35,12 @@
               "widget": "object",
               "fields": [
                 {
+                  "name": "name",
+                  "label": "Public business name",
+                  "widget": "string",
+                  "maxlength": 160
+                },
+                {
                   "name": "phone",
                   "label": "Phone number",
                   "widget": "string",
@@ -110,6 +116,58 @@
                   "hint": "In Google Maps, choose Share → Embed a map. Copy only the https:// URL from src=\"...\".",
                   "maxlength": 4000,
                   "type": "url"
+                },
+                {
+                  "name": "openingHours",
+                  "label": "Regular opening hours",
+                  "widget": "list",
+                  "required": true,
+                  "max": 7,
+                  "hint": "Keep this in sync with your Google Maps listing. Days not listed are closed. Hours use the store’s Eastern time zone.",
+                  "fields": [
+                    {
+                      "name": "days",
+                      "label": "Days",
+                      "widget": "select",
+                      "multiple": true,
+                      "options": [
+                        "Monday",
+                        "Tuesday",
+                        "Wednesday",
+                        "Thursday",
+                        "Friday",
+                        "Saturday",
+                        "Sunday"
+                      ]
+                    },
+                    {
+                      "name": "opens",
+                      "label": "Opens (24-hour time)",
+                      "widget": "string",
+                      "pattern": [
+                        "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$",
+                        "Use HH:MM, for example 11:00."
+                      ]
+                    },
+                    {
+                      "name": "closes",
+                      "label": "Closes (24-hour time)",
+                      "widget": "string",
+                      "pattern": [
+                        "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$",
+                        "Use HH:MM, for example 17:00."
+                      ]
+                    }
+                  ],
+                  "min": 1
+                },
+                {
+                  "name": "hoursVerifiedOn",
+                  "label": "Hours last checked on Google Maps",
+                  "widget": "string",
+                  "required": false,
+                  "maxlength": 10,
+                  "hint": "Use YYYY-MM-DD. Google Maps is not automatically synchronized."
                 }
               ]
             },
@@ -218,6 +276,44 @@
                   "maxlength": 3000
                 }
               ]
+            },
+            {
+              "name": "policies",
+              "label": "Warranty, service, and fulfillment information",
+              "widget": "object",
+              "hint": "Publish only the current terms you actually offer. Legal policy drafts are separate until approved.",
+              "fields": [
+                {
+                  "name": "warranty",
+                  "label": "Warranty",
+                  "widget": "text",
+                  "maxlength": 3000
+                },
+                {
+                  "name": "repairs",
+                  "label": "Diagnostics and repairs",
+                  "widget": "text",
+                  "maxlength": 3000
+                },
+                {
+                  "name": "tradeIns",
+                  "label": "Trade-ins",
+                  "widget": "text",
+                  "maxlength": 3000
+                },
+                {
+                  "name": "pickup",
+                  "label": "Visiting and pickup",
+                  "widget": "text",
+                  "maxlength": 3000
+                },
+                {
+                  "name": "shipping",
+                  "label": "Shipping and delivery",
+                  "widget": "text",
+                  "maxlength": 3000
+                }
+              ]
             }
           ],
           "preview_path": "/"
@@ -303,6 +399,65 @@
                     "/services",
                     "/about"
                   ]
+                }
+              ]
+            },
+            {
+              "name": "pages",
+              "label": "Detailed service pages",
+              "widget": "list",
+              "min": 1,
+              "max": 8,
+              "summary": "{{fields.title}}",
+              "fields": [
+                {
+                  "name": "slug",
+                  "label": "Page address",
+                  "widget": "select",
+                  "options": [
+                    "repairs",
+                    "upgrades",
+                    "trade-ins",
+                    "custom-builds"
+                  ],
+                  "hint": "Keep existing addresses stable."
+                },
+                {
+                  "name": "title",
+                  "label": "Page title",
+                  "widget": "string",
+                  "maxlength": 160
+                },
+                {
+                  "name": "description",
+                  "label": "Introduction",
+                  "widget": "text",
+                  "maxlength": 3000
+                },
+                {
+                  "name": "body",
+                  "label": "Details",
+                  "widget": "text",
+                  "maxlength": 6000
+                },
+                {
+                  "name": "steps",
+                  "label": "Before you visit",
+                  "widget": "list",
+                  "min": 1,
+                  "max": 8,
+                  "field": {
+                    "name": "step",
+                    "label": "Step",
+                    "widget": "string",
+                    "maxlength": 500
+                  }
+                },
+                {
+                  "name": "ctaLabel",
+                  "label": "Call button label",
+                  "widget": "string",
+                  "maxlength": 100
                 }
               ]
             }
@@ -457,9 +612,50 @@
             "Use YYYY-MM-DD, for example 2026-11-15."
           ],
           "hint": "Enter the date you checked this ad’s price and availability (YYYY-MM-DD). When Facebook changes, update this PC’s price and availability here too; this is not an automatic sync."
+        },
+        {
+          "name": "condition",
+          "label": "Condition",
+          "widget": "select",
+          "required": false,
+          "options": [
+            {
+              "label": "New",
+              "value": "new"
+            },
+            {
+              "label": "Used",
+              "value": "used"
+            },
+            {
+              "label": "Refurbished",
+              "value": "refurbished"
+            }
+          ],
+          "hint": "Select only a verified condition. Blank means customers should ask the shop; it does not mean new."
+        },
+        {
+          "name": "brand",
+          "label": "System brand",
+          "widget": "string",
+          "required": false,
+          "maxlength": 160,
+          "hint": "The actual brand of the system, if known. Do not put a component brand here."
+        },
+        {
+          "name": "updatedAt",
+          "label": "Content last meaningfully updated",
+          "widget": "string",
+          "required": false,
+          "maxlength": 10,
+          "pattern": [
+            "^\\d{4}-\\d{2}-\\d{2}$",
+            "Use YYYY-MM-DD."
+          ],
+          "hint": "Use the real date that the listing details changed. Leave blank if unknown; do not use a build date."
         }
       ],
-      "preview_path": "/products#pc-{{slug}}",
+      "preview_path": "/products/{{slug}}",
       "view_filters": [
         {
           "label": "Available",

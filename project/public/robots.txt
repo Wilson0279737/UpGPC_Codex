@@ -1,3 +1,14 @@
 User-agent: *
 Allow: /
+Disallow: /account
+Disallow: /admin
+Disallow: /.netlify/identity
+
+# Search access is separate from GPTBot's existing default training preference.
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /account
+Disallow: /admin
+Disallow: /.netlify/identity
+
 Sitemap: https://upgradegamingpcs.com/sitemap.xml

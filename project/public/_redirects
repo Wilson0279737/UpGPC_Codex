@@ -3,4 +3,6 @@ https://upgradegamingpcs.com/admin https://upgrade-gaming-pcs-staging.netlify.ap
 https://upgradegamingpcs.com/admin/* https://upgrade-gaming-pcs-staging.netlify.app/admin/:splat 302!
 https://www.upgradegamingpcs.com/admin https://upgrade-gaming-pcs-staging.netlify.app/admin/ 302!
 https://www.upgradegamingpcs.com/admin/* https://upgrade-gaming-pcs-staging.netlify.app/admin/:splat 302!
-/* /index.html 200
+# The build appends specific rendered-page routes and the real 404 fallback.
+# Keep the persistent CMS redirects above ahead of production host normalization.
+https://www.upgradegamingpcs.com/* https://upgradegamingpcs.com/:splat 301!

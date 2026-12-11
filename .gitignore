@@ -1,5 +1,6 @@
 project/node_modules/
 project/dist/
+project/.prerender/
 project/.netlify/
 
 project/public/admin/seed/

@@ -3,6 +3,9 @@ import services from '../content/services.json';
 import { siteConfig } from '../config/site';
 import ActionLink from '../components/ui/ActionLink';
 import { cardClass, iconBadgeClass, insetPanelClass } from '../components/ui/siteStyles';
+import { Link } from 'react-router-dom';
+import { servicePages, servicePath } from '../config/services';
+import '../components/discovery.css';
 
 const ServicesPage = () => (
   <div className="studio-page">
@@ -44,6 +47,8 @@ const ServicesPage = () => (
           );
         })}
       </section>
+
+      <section className="discovery-panel" aria-labelledby="service-details-title"><h2 id="service-details-title">Find the right next step.</h2><div className="discovery-links">{servicePages.map(service => <Link key={service.slug} to={servicePath(service.slug)}>{service.title}</Link>)}</div><p>Read about each service, what to bring, and how to discuss your computer with the shop.</p><Link className="discovery-text-link" to="/policies">Warranty, diagnostic charges & service information</Link></section>
 
       <section aria-labelledby="service-next-steps" className={`mt-6 flex flex-col gap-5 sm:mt-8 lg:flex-row lg:items-center lg:justify-between ${insetPanelClass}`}>
         <div>
