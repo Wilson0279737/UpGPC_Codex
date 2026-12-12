@@ -9,7 +9,7 @@
   --studio-deep: #6b21a8;
   --studio-line: #7e57a655;
 }
-body { min-width: 320px; }
+body { min-width: 0; }
 button, summary { cursor: pointer; }
 button:disabled { cursor: default; }
 summary:focus-visible { outline: 3px solid #c4a5ff; outline-offset: 4px; }

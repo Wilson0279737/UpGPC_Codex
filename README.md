@@ -4,6 +4,8 @@ Website: [upgradegamingpcs.com](https://upgradegamingpcs.com)
 
 The current app is in `project/`. It uses React 18, TypeScript, Vite 6.4, Tailwind, and React Router. Routes are `/`, `/services`, `/products`, `/about`, and `/contact`. The nested `project/Site1.0/project/` folder contains an older copy. The owner editor is at `/admin/`, with a browser-only practice editor at `/admin/demo.html`.
 
+The discovery update adds `/products/<id>`, four focused `/services/<slug>` pages, `/visit`, `/policies`, and `/experience`. The build renders the same React components into readable static HTML, generates the sitemap from public CMS records, and validates the output. Known routes keep browser navigation; unknown routes return a real 404. See [discovery and showroom implementation](docs/DISCOVERY-AND-SHOWROOM.md) for the content workflow, ten interactions, source evidence, and release checks.
+
 ## Run locally
 
 Use Node.js 22 and run:
@@ -21,7 +23,7 @@ npm run build
 npm run preview
 ```
 
-Vite writes the build to `project/dist/`. `npm run preview` serves that built output. The build validates CMS content, generates the public catalog and practice data, checks TypeScript, and then builds Vite. `npm test` runs content and account-session checks. `npm run test:content` and `npm run test:auth` run each group separately.
+Vite writes the build to `project/dist/`. `npm run preview` serves that built output with real missing-page responses. The build validates CMS content, generates the public catalog and practice data, checks TypeScript, builds Vite, renders page-specific HTML, and checks the generated metadata, structured data, and routing. `npm test` runs content and account-session checks. `npm run test:content`, `npm run test:auth`, and `npm run test:seo` run each group separately.
 
 ## Review changes before release
 
@@ -31,7 +33,7 @@ Vite writes the build to `project/dist/`. `npm run preview` serves that built ou
 4. Iterate on the branch; successful pushes update the PR's Netlify preview.
 5. Merge or publish to production only after an explicit release instruction from the site owner. Verify the live site after release.
 
-Netlify project `website3-2` uses `main` for production. The root `netlify.toml` records base directory `project`, build command `npm run build`, publish directory `dist` relative to that base, and Node.js 22. The SPA route fallback is kept in `project/public/_redirects`.
+Netlify project `website3-2` uses `main` for production. The root `netlify.toml` records base directory `project`, build command `npm run build`, publish directory `dist` relative to that base, and Node.js 22. `project/public/_redirects` retains the owner-workspace and host rules; the build adds explicit public/account routes, canonical redirects, and a 404 fallback. There is no universal successful app-shell response for unknown URLs.
 
 The GitHub workflow installs locked dependencies, builds the app, and runs content/account tests on pull requests and pushes to `main`. It does not publish the site. Netlify handles previews and production deployment through the existing repository connection. An automatic production deploy can follow a merge to `main`, so treat that merge as a release action.
 

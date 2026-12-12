@@ -5,6 +5,8 @@ import Header from './Header';
 import SeoManager from './SeoManager';
 import { focusContent } from '../lib/navigation';
 
+const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
 const Layout = () => {
   const location = useLocation();
   const navigationType = useNavigationType();
@@ -20,7 +22,7 @@ const Layout = () => {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
   }, []);
 
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const changedPage = previousPath.current !== location.pathname;
     const changedAnchor = previousHash.current !== location.hash;
     const saved = positions.current.get(location.key);

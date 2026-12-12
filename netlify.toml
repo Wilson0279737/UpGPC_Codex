@@ -6,5 +6,10 @@
 [build.environment]
   NODE_VERSION = "22"
 
+# The build owns canonical URLs and HTML. Preserve its links and hydration markup;
+# Netlify's slash normalization must not be countered with slash-only redirects.
+[build.processing.html]
+  pretty_urls = false
+
 [context.production.environment]
   VITE_CUSTOMER_ACCOUNTS = "true"
