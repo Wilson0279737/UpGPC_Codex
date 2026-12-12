@@ -1,5 +1,57 @@
 # Hosted discovery verification
 
+## Final targeted Deploy Preview check — passed
+
+Preview: https://deploy-preview-10--website3-2.netlify.app
+
+Audited commit: `8db97762cc7ea346f966d0a7f64643d3db6425c5`.
+Netlify's commit status reported the deploy preview successful before checking.
+Audit completed: December 11, 2026 at 6:02:57 p.m. Central
+(December 12, 2026 at 00:02:57 UTC).
+
+The final targeted check passed **51 of 51 assertions across eight actual HTTP
+GET requests**. It verified the final warranty content, sitemap modification date,
+preview review tool, responsive CSS correction, and representative response
+handling. It was not a repeat of the broader 195-check route audit below.
+
+| Final response | HTTP status | Delivered bytes | Readable body characters |
+| --- | ---: | ---: | ---: |
+| `/` | 200 | 21,258 | 1,657 |
+| `/products/marketplace-1418206210296136` | 200 | 20,243 | 1,991 |
+| `/robots.txt` | 200 | 320 | Not applicable |
+| `/sitemap.xml` | 200 | 1,093 | Not applicable |
+| `/missingfinal404` | 404 | 10,112 | 692 |
+| `/__review/mobile.html` | 200 | 4,667 | 485 |
+
+- The Flame page's initial HTML includes the verified, product-specific note:
+  “The showroom card for this PC lists a 3-month warranty. Ask the shop for the
+  coverage and exclusions in writing before purchase.” The current $2,099 price,
+  Intel Core i7-14700F, NVIDIA GeForce RTX 4070 SUPER, 32 GB DDR5, and 1 TB NVMe SSD
+  remain visible. Parsed Product/Offer markup matches these source values,
+  specifies USD, and reports `InStock`.
+- The 14-URL sitemap remains valid XML. Flame's entry now has the truthful content
+  modification date `<lastmod>2026-12-11</lastmod>`. The preview review tool is not
+  included in the sitemap.
+- `robots.txt` remains a plain-text robots document with explicit OAI-SearchBot
+  access and the canonical production sitemap URL. A second Flame request with
+  the simulated OAI-SearchBot user agent returned identical bytes. This remains
+  a request simulation, not evidence of a real OpenAI crawler visit.
+- Home and Flame retain their correct production canonical URLs, readable
+  initial HTML, and preview noindex metadata. All six representative responses
+  contained `noindex` in `X-Robots-Tag` and returned directly without redirects.
+- The arbitrary missing route returns an actual HTTP 404 with the “Page not
+  found” document and no canonical. The mobile review tool returns HTTP 200 with
+  noindex metadata, a noindex header, and no canonical.
+- The homepage links `/assets/index-54xCYUQj.css`, which returned HTTP 200 as CSS
+  (70,601 bytes). Its delivered content includes `body{min-width:0}`, confirming
+  the responsive width correction reached the hosted deployment. Browser layout
+  and workflow checks are recorded separately.
+
+These observations apply to the deploy preview, not a production release. Body
+character counts exclude scripts/styles and collapse whitespace, as in the
+earlier audit. The passing route, alias, sold-product, private-page, and service
+checks below remain evidence from their stated earlier commit.
+
 ## Corrected Deploy Preview audit — passed
 
 Preview: https://deploy-preview-10--website3-2.netlify.app

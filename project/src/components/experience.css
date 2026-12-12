@@ -38,9 +38,11 @@
 .exp-hero-scene>img { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; z-index: -2; pointer-events: none; }
 .exp-hero-scene::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg,#09051bd9,#08051c33),linear-gradient(0deg,#0a051e90,transparent 70%); z-index: -1; }
 .exp-hero-scene--shop>img { object-position: 50% 42%; }
+.exp-hero-scene--shop::after { background: linear-gradient(270deg,#09051be8,#08051c55),linear-gradient(0deg,#0a051e90,transparent 70%); }
 .exp-hero-scene--pc>img { object-position: 50% 44%; }
 .exp-hero-scene--pc::after { background: linear-gradient(90deg,#18072ce8,#0e071c40),linear-gradient(0deg,#0f082580,transparent 60%); }
-.exp-hero-scene>div { padding: 60px; max-width: 720px; }
+.exp-hero-scene>div { position: absolute; top: 0; left: 0; width: 50%; padding: 60px 30px; }
+.exp-hero-scene--shop>div { left: auto; right: 0; text-align: right; }
 .exp-hero-scene p { font-size: .875rem; text-transform: uppercase; letter-spacing: .16em; color: #e1c7fa; }
 .exp-hero-scene h2 { font-size: clamp(2.6rem,5.6vw,4.6rem); line-height: 1.02; letter-spacing: -.05em; font-weight: 680; margin-block: 20px; }
 .exp-hero-scene>div>span { font-size: 1rem; color: #e4d5f2; line-height: 1.7; }
@@ -194,9 +196,9 @@
   .exp-motion-control { flex-direction: row; align-items: center; justify-content: space-between; gap: 18px; width: 100%; }
   .exp-motion-control>a { font-size: .8rem; }
   .exp-motion-control button,.exp-motion-control>span { padding-inline: 12px; font-size: .8rem; }
-  .exp-hero-scene>div { padding: 38px 28px; }
-  .exp-hero-scene h2 { font-size: clamp(2.4rem,9vw,3.7rem); }
-  .exp-hero-scene>div>span { font-size: .9rem; max-width: 220px; display: block; }
+  .exp-hero-scene>div { padding: 32px 14px; }
+  .exp-hero-scene h2 { font-size: clamp(1.15rem,5.4vw,2rem); line-height: 1.12; margin-block: 16px; }
+  .exp-hero-scene>div>span { font-size: .875rem; display: block; }
   .exp-comparison-control { padding: 14px 18px; gap: 12px; }
   .exp-comparison-control label { font-size: .875rem; }
   .exp-comparison-control input { min-width: 100px; }
