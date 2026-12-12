@@ -1,3 +1,4 @@
+import { StoryPortrait, PhotoCompare } from '../components/ShopEffects';
 import { ArrowRight, MapPin } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { siteConfig, siteContent } from '../config/site';
@@ -50,6 +51,8 @@ const AboutPage = () => (
           </figure>
         </div>
       </section>
+      <StoryPortrait />
+      <PhotoCompare />
     </div>
   </div>
 );

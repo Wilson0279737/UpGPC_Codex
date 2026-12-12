@@ -35,7 +35,7 @@ const parts=[
   {name:'Graphics card (GPU)',text:'Draws game graphics; resolution and visual settings affect performance.',x:0,y:38,fill:'#9874d5'},
   {name:'Processor (CPU)',text:'Runs game logic, background tasks and everyday applications.',x:-28,y:-34,fill:'#b6c7e2'},
   {name:'Memory (RAM)',text:'Holds active data; capacity matters for games and multitasking.',x:36,y:-12,fill:'#7bd4cb'},
-  {name:'Storage (SSD or hard drive)',text:'Stores games and files. Storage speed affects loading, not a guaranteed frame rate.',x:32,y:62,fill:'#e3b97e'}
+  {name:'Storage (SSD or hard drive)',text:'Stores games and files. Storage speed affects loading, not a guaranteed frame rate.',x:32,y:48,fill:'#e3b97e'}
 ];
 export function PartsExplainer(){
   const [expanded,setExpanded]=useState(false);
@@ -63,7 +63,11 @@ export function ShowroomViews(){
 }
 export function ProductPhoto({src,alt}:{src:string;alt:string}){
   const [inspect,setInspect]=useState(false);
-  return <><div className={'agency-inspect '+(inspect?'is-inspecting':'')}><a href={src} target="_blank" rel="noopener noreferrer" aria-label={'Open full-size photograph of '+alt}><img src={src} alt={alt} width="720" height="960" fetchPriority="high"/></a></div><button className="agency-inspect-button studio-button-secondary" type="button" aria-pressed={inspect} onClick={()=>setInspect(!inspect)}>{inspect?<Minimize2 size={18} aria-hidden="true"/>:<Maximize2 size={18} aria-hidden="true"/>}{inspect?'Show whole photo':'Inspect photo detail'}</button></>;
+  const motion=useContext(MotionContext);
+  const [pixels,setPixels]=useState(false);
+  const canPixels=Boolean(motion?.enabled&&src.startsWith('/')&&!src.startsWith('//'));
+  const pixelMode=canPixels&&pixels;
+  return <><div className={'agency-inspect '+(inspect?'is-inspecting':'')}>{pixelMode?<Suspense fallback={<img src={src} alt={alt} width="720" height="960"/>}><PhotoParticles mode="dither" src={src} alt={alt} enabled/></Suspense>:<a href={src} target="_blank" rel="noopener noreferrer" aria-label={'Open full-size photograph of '+alt}><img src={src} alt={alt} width="720" height="960" fetchPriority="high"/></a>}</div><button className="agency-inspect-button studio-button-secondary" type="button" aria-pressed={inspect} onClick={()=>{setPixels(false);setInspect(!inspect)}}>{inspect?<Minimize2 size={18} aria-hidden="true"/>:<Maximize2 size={18} aria-hidden="true"/>}{inspect?'Show whole photo':'Inspect photo detail'}</button>{canPixels&&<button className="agency-link agency-pixel-toggle" type="button" aria-pressed={pixelMode} onClick={()=>{setInspect(false);setPixels(!pixels)}}>{pixelMode?'Return to original photo':'Discover pixel effect'}</button>}</>;
 }
 export function StockCount({count}:{count:number}){
   return <span className="agency-flap" aria-hidden="true"><span key={count}>{count}</span></span>;

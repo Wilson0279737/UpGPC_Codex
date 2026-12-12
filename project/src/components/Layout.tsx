@@ -1,5 +1,6 @@
 import { Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { ShopMotionProvider } from './ShopEffects';
 import Footer from './Footer';
 import Header from './Header';
 import SeoManager from './SeoManager';
@@ -68,7 +69,7 @@ const Layout = () => {
   }, [location.pathname]);
 
   return (
-    <div className="min-h-screen">
+    <ShopMotionProvider><div className="min-h-screen">
       <a href="#main-content" className="skip-link">Skip to main content</a>
       <SeoManager />
       <Header />
@@ -78,7 +79,7 @@ const Layout = () => {
         </div>
       </main>
       <Footer />
-    </div>
+    </div></ShopMotionProvider>
   );
 };
 
