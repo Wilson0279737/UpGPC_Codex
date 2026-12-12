@@ -28,7 +28,7 @@ function App() {
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/visit" element={<VisitPage />} />
         <Route path="/policies" element={<PoliciesPage />} />
-        <Route path="/experience" element={<Suspense fallback={<p role="status" className="mx-auto max-w-6xl px-6 py-32">Opening the interactive showroom…</p>}><ExperiencePage /></Suspense>} />
+        <Route path="/experience" element={<Suspense fallback={<p role="status" className="mx-auto max-w-6xl px-6 py-32">Opening the PC buying guide…</p>}><ExperiencePage /></Suspense>} />
         <Route path="/account" element={<Suspense fallback={<p role="status" className="mx-auto max-w-6xl px-6 py-32">Opening your account…</p>}><AccountPage /></Suspense>} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

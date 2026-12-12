@@ -35,3 +35,20 @@ jobs:
         run: npm run test:content
       - name: Check account session behavior
         run: npm run test:auth
+      - name: Check product comparisons
+        run: npm run test:compare
+      - name: Report dependency advisories (runtime and development)
+        run: node scripts/report-audit.mjs
+      - name: Install isolated browser QA dependencies
+        run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.56.1 @axe-core/playwright@4.10.2
+      - name: Install browser engines
+        run: npx playwright install --with-deps chromium firefox webkit
+      - name: Run storefront browser QA
+        run: npm run test:browser
+      - name: Save QA report and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: storefront-qa
+          path: project/qa-results/
+          if-no-files-found: ignore

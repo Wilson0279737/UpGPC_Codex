@@ -86,3 +86,28 @@ button.agency-motion-setting{text-decoration:underline;text-underline-offset:3px
 @keyframes agency-gravity{0%,100%{transform:translateY(0)}45%{transform:translateY(3px)}75%{transform:translateY(-2px)}}
 @media(max-width:767px){.agency-parts{grid-template-columns:minmax(0,1fr);gap:1rem}.agency-compare-photo,.agency-view{aspect-ratio:4/3}.agency-hero-links{gap:0 .75rem}.agency-view-controls button{flex:1 1 100%}.agency-compare{font-size:.8rem}.agency-compare :is(td,th){padding:.5rem}}
 @media(prefers-reduced-motion:reduce){[data-agency-motion] *,[data-agency-motion] *::before,[data-agency-motion] *::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+
+/* One restrained graphite/purple storefront system. Keep real photography in focus. */
+body {background:#15121d;touch-action:auto}
+body::before {opacity:.16}
+[data-agency-motion] .studio-header {border-radius:14px}
+[data-agency-motion] .studio-footer {background:#1b1725}
+[data-agency-motion] :is(.pc-card,.studio-featured-pc,.inventory-toolbar,.discovery-panel,.hero-address,.interactive-card) {border-radius:12px;box-shadow:none;background:#201b2c}
+[data-agency-motion] :is(.pc-image-stage,.studio-featured-photo,.hero-banner) {border-radius:10px}
+[data-agency-motion] :is(.studio-kicker,.studio-eyebrow) {border-radius:4px}
+[data-agency-motion] .agency-hero {border:1px solid #705f855c;box-shadow:none}
+[data-agency-motion] .inventory-search button {min-width:44px;min-height:44px}
+[data-agency-motion] .inventory-filters button {min-height:44px}
+.agency-table-scroll {touch-action:pan-x pan-y;overscroll-behavior-inline:contain}
+.agency-table-scroll:focus-visible {outline:3px solid #c4a5ff;outline-offset:3px}
+.agency-compare th:first-child {position:sticky;left:0;z-index:1}
+.agency-word {display:inline-block;white-space:nowrap}
+.agency-letter {display:inline-block}
+[data-agency-motion=on] .agency-letter {transform:translate3d(var(--mag-x,0),var(--mag-y,0),0);transition:transform .2s ease-out}
+[data-agency-motion=on] .agency-gravity-pulse .agency-letter {animation:agency-letter-drop .48s ease-out}
+@keyframes agency-letter-drop {0%,100%{transform:translateY(0)}38%{transform:translateY(5px)}65%{transform:translateY(-2px)}85%{transform:translateY(1px)}}
+.agency-inquiry::before{display:none}
+.agency-liquid-accent{position:absolute;left:0;top:-6px;width:min(180px,35%);height:12px;color:#c4a5ff;overflow:visible;pointer-events:none}
+[data-agency-motion=on] .agency-inquiry:focus-within .agency-liquid-wave{animation:agency-liquid .65s ease-out;transform-origin:left}
+[data-agency-motion=off] :is(.action-link,.interactive-card,.panel-shell,.pc-card,.pc-photo-button img),[data-agency-motion=off] .action-link::after {transition:none!important;animation:none!important;transform:none!important}
+@media(max-width:400px){.agency-hero .agency-magnetic-text {overflow-wrap:anywhere}.agency-hero .agency-word{max-width:100%;white-space:normal}.agency-hero .agency-hero-links a{width:100%}.agency-scene-label {font-size:.7rem;padding:.35rem .5rem}}

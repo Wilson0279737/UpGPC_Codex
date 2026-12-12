@@ -141,3 +141,17 @@ if (pages.get('/').route.robots.includes('noindex')) {
 }
 assert.ok(!sitemapUrls.some(url => url.includes('/__review/')), 'Review fixtures are excluded from discovery.');
 console.log(`Static HTML verified: ${routes.length} documents, ${inventory.length} current products, ${sold.length} sold archives, ${services.pages.length} services, ${sitemapUrls.length} sitemap URLs. CMS values, Product/Offer/Service data, canonicals, private exclusions and 404 routing match.`);
+
+assert.ok(pages.get('/').body.includes('Buying your first gaming PC?'));
+assert.match(pages.get('/experience').body,/id="exploded-view"/);
+assert.match(pages.get('/about').body,/id="before-after"/);
+assert.match(pages.get('/about').body,/id="particle-portrait"/);
+assert.match(pages.get('/visit').body,/id="infinite-zoom"/);
+assert.match(pages.get('/services/repairs').body,/id="repair-inquiry"/);
+if(inventory.length) {
+  assert.match(pages.get('/products').body,/id="compare-pcs"/);
+  assert.match(pages.get('/products').body,/class="compare-toggle"/);
+}
+assert.match(pages.get('/').body,/data-agency-motion="off"/,'Static HTML starts in a nonanimated state.');
+assert.doesNotMatch(pages.get('/').body,/>Explore<\/a>/,'No centralized effects menu.');
+console.log('Contextual effects, buyer guide, inquiry and comparison HTML verified.');

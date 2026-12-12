@@ -2,7 +2,7 @@ import ResponsiveImage from './ui/ResponsiveImage';
 import { siteConfig, siteContent } from '../config/site';
 import { MapPin, ShoppingBag, Wrench } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { MagneticArrow } from './ShopEffects';
+import { MagneticArrow, MagneticText } from './ShopEffects';
 import ActionLink from './ui/ActionLink';
 
 type HeroProps = {
@@ -31,7 +31,7 @@ const Hero = ({ compactTop = false, showAddressCard = true }: HeroProps) => {
 
           <div className="relative flex min-h-[22rem] items-center py-8 sm:min-h-80 lg:min-h-96">
             <div className="w-full max-w-2xl px-5 sm:px-10 lg:px-16">
-              <p className="agency-kicker">Gaming PCs · repairs · Swartz Creek, MI</p><h1 className="agency-headline text-[2rem] font-bold leading-[1.05] text-white sm:text-4xl lg:text-5xl">{siteContent.home.title}</h1>
+              <p className="agency-kicker">Gaming PCs · repairs · Swartz Creek, MI</p><h1 className="agency-headline text-[2rem] font-bold leading-[1.05] text-white sm:text-4xl lg:text-5xl" aria-label={siteContent.home.title}><MagneticText text={siteContent.home.title}/></h1>
               <p className="mt-3 max-w-xl text-[0.98rem] leading-relaxed text-gray-200 sm:mt-4 sm:text-xl">
                 {siteContent.home.description}
               </p>

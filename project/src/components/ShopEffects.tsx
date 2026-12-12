@@ -1,4 +1,4 @@
-import { createContext, lazy, Suspense, useContext, useState, type ReactNode, type CSSProperties } from 'react';
+import { createContext, lazy, Suspense, useContext, useState, useEffect, useId, useRef, type PointerEvent, type ReactNode, type CSSProperties } from 'react';
 import { ArrowRight, Maximize2, Minimize2 } from 'lucide-react';
 import { useExperienceMotion } from './experience/useExperienceMotion';
 
@@ -73,3 +73,39 @@ export function StockCount({count}:{count:number}){
   return <span className="agency-flap" aria-hidden="true"><span key={count}>{count}</span></span>;
 }
 export function MagneticArrow(){return <ArrowRight className="agency-magnetic-arrow" size={19} aria-hidden="true"/>;}
+
+/** The brand line stays readable. Only decorative letter offsets respond to a nearby pointer. */
+export function MagneticText({text}:{text:string}){
+  const motion=useContext(MotionContext);
+  const ref=useRef<HTMLSpanElement>(null);
+  const frame=useRef(0);
+  const [pulse,setPulse]=useState(false);
+  const enabled=Boolean(motion?.enabled);
+  const reset=()=>{
+    cancelAnimationFrame(frame.current);frame.current=0;
+    ref.current?.querySelectorAll<HTMLElement>('.agency-letter').forEach(el=>{el.style.removeProperty('--mag-x');el.style.removeProperty('--mag-y');});
+  };
+  useEffect(()=>{if(!enabled){reset();setPulse(false);}return reset;},[enabled]);
+  const move=(e:PointerEvent<HTMLSpanElement>)=>{
+    if(!enabled||e.pointerType!=='mouse') return;
+    const {clientX,clientY}=e;
+    cancelAnimationFrame(frame.current);
+    frame.current=requestAnimationFrame(()=>{
+      const letters=Array.from(ref.current?.querySelectorAll<HTMLElement>('.agency-letter')||[]);
+      const positions=letters.map(el=>{
+        const r=el.getBoundingClientRect();
+        const x=r.left+r.width/2-clientX,y=r.top+r.height/2-clientY;
+        const dist=Math.hypot(x,y),force=Math.max(0,1-dist/68)*5;
+        return {x:x/Math.max(1,dist)*force,y:y/Math.max(1,dist)*force};
+      });
+      letters.forEach((el,i)=>{el.style.setProperty('--mag-x',positions[i].x+'px');el.style.setProperty('--mag-y',positions[i].y+'px');});
+      frame.current=0;
+    });
+  };
+  return <span ref={ref} className={'agency-magnetic-text'+(pulse&&enabled?' agency-gravity-pulse':'')} onPointerMove={move} onPointerLeave={reset} onPointerCancel={reset} onPointerDown={()=>{if(enabled)setPulse(true)}} onAnimationEnd={()=>setPulse(false)}>{text.split(' ').map((word,i)=><span key={i}>{i>0?' ':''}<span className="agency-word">{Array.from(word).map((letter,j)=><span className="agency-letter" key={j}>{letter}</span>)}</span></span>)}</span>;
+}
+export function LiquidAccent(){
+ const motion=useContext(MotionContext);
+ const id='repair-ripple-'+useId().replace(/:/g,'');
+ return <svg className="agency-liquid-accent" aria-hidden="true" viewBox="0 0 180 12" preserveAspectRatio="none"><defs><filter id={id} x="-10%" y="-100%" width="120%" height="300%"><feTurbulence type="fractalNoise" baseFrequency=".036 .12" numOctaves="1" seed="7" result="ripple"/><feDisplacementMap in="SourceGraphic" in2="ripple" scale="6" xChannelSelector="R" yChannelSelector="G"/></filter></defs><path className="agency-liquid-wave" d="M0 6H180" stroke="currentColor" strokeWidth="2.5" fill="none" filter={motion?.enabled?'url(#'+id+')':undefined}/></svg>;
+}

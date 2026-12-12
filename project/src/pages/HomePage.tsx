@@ -24,11 +24,11 @@ export default function HomePage() {
         <div className="studio-featured-copy"><p>{pc.gpu || 'Everyday computing'}</p><h3>{pc.title}</h3><div><strong>{formatPcPrice(pc.price)}</strong><span>View PC<ArrowRight size={16} aria-hidden="true" /></span></div></div>
       </Link>)}</div> : <div className={insetPanelClass}><h3 className="text-xl font-semibold">Let’s find your next setup.</h3><p className="mt-3 text-purple-100">{siteContent.inventory.emptyMessage}</p><ActionLink href={siteConfig.phoneHref} className="mt-5">Call about current PCs</ActionLink></div>}
       <p className="studio-fineprint">Prices and availability can change. Contact the shop before making the trip.</p>
-      <BuyerGuide compact />
       <div className={`${insetPanelClass} classic-service`}>
         <div className="flex items-start gap-4"><Wrench className="mt-1 h-6 w-6 shrink-0 text-purple-300" aria-hidden="true" /><div><h2 className="text-xl font-semibold sm:text-2xl">Already have a PC?</h2><p className="mt-2 text-purple-100">Get help with repairs, upgrades, or trading in your current setup.</p></div></div>
-        <ActionLink to="/services" variant="secondary">Explore services<ArrowRight size={18} aria-hidden="true" /></ActionLink>
+        <ActionLink to="/services/repairs" variant="secondary">Computer repair<ArrowRight size={18} aria-hidden="true" /></ActionLink>
       </div>
+      <BuyerGuide compact />
       <section className="discovery-panel home-discovery-panel" aria-labelledby="local-help-title"><p className="studio-kicker">Buy · build · repair · trade in</p><h2 id="local-help-title">A real PC shop in {siteConfig.city}.</h2><p>{siteConfig.name} sells gaming PCs, builds custom systems, repairs and upgrades computers, and accepts trade-ins. Visit us at {siteConfig.address} and try a gaming PC before purchasing.</p><div className="discovery-links">{servicePages.map(service => <Link key={service.slug} to={servicePath(service.slug)}>{service.title}</Link>)}</div><div className="discovery-actions"><Link className="discovery-button" to="/experience">PC buying guide</Link><Link className="discovery-text-link" to="/visit">Hours & directions</Link><Link className="discovery-text-link" to="/policies">Warranty & service information</Link></div></section>
     </section>
   </>;

@@ -37,7 +37,7 @@ const AboutPage = () => (
         <div>
           <p className="studio-kicker">People behind the PCs</p>
           <h2 id="people-title" className="text-3xl font-semibold tracking-tight sm:text-4xl">The people behind the shop</h2>
-          <p className="mt-4 text-sm leading-relaxed text-purple-100">{siteConfig.hoursNote}</p>
+          <p className="mt-4 text-sm leading-relaxed text-purple-100">Meet the people and see the space behind the listings. Bring your questions when you visit.</p>
           <Link to="/contact" className="studio-inline-link mt-6">Plan your visit<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:gap-5">
