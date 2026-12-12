@@ -10,3 +10,9 @@ for(const args of [['audit','--omit=dev','--json'],['audit','--json']]){
   }
  }catch{console.log('Audit could not be completed; exit='+result.status);}
 }
+
+// Record exact registry metadata for targeted lockfile repairs without changing CI dependencies.
+for (const spec of ['cross-spawn@7.1.1','minimatch@11.0.10']) {
+ const result=spawnSync('npm',['view',spec,'version','dist','dependencies','engines','license','funding','--json'],{encoding:'utf8',timeout:30000,maxBuffer:1024*1024});
+ try {console.log('PATCH_METADATA '+spec+' '+JSON.stringify(JSON.parse(result.stdout)));}catch{console.log('PATCH_METADATA unavailable for '+spec);}
+}
