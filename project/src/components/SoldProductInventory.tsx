@@ -11,7 +11,7 @@ const pageSize = 12;
 
 export default function SoldProductInventory() {
   const [params] = useSearchParams();
-  const query = params.get('sold-q') || '';
+  const query = (params.get('sold-q') || '').slice(0, 120);
   const formFactor = ['desktop', 'laptop'].includes(params.get('sold-type') || '') ? params.get('sold-type')! : 'all';
   const sort = ['price-low', 'price-high'].includes(params.get('sold-sort') || '') ? params.get('sold-sort')! : 'title';
   const pageValue = Number(params.get('sold-page'));
@@ -67,7 +67,7 @@ export default function SoldProductInventory() {
       </div>
       <div className="sold-notice"><span className="pc-stock pc-stock--sold"><Archive size={13} aria-hidden="true" />Sold archive</span><p>These systems are no longer available. Prices show the last advertised amount, which may differ from the final sale price.</p><a href="#inventory">Shop available PCs<ArrowRight size={15} aria-hidden="true" /></a></div>
       <div className="sold-toolbar">
-        <label className="inventory-search"><span className="sr-only">Search sold PCs</span><Search size={19} aria-hidden="true" /><input type="search" value={query} onChange={event => updateFilter('sold-q', event.target.value)} placeholder="Search a PC name, processor, or graphics card" />{query && <button type="button" aria-label="Clear sold PC search" onClick={() => updateFilter('sold-q', '')}><X size={17} aria-hidden="true" /></button>}</label>
+        <label className="inventory-search"><span className="sr-only">Search sold PCs</span><Search size={19} aria-hidden="true" /><input type="search" maxLength={120} value={query} onChange={event => updateFilter('sold-q', event.target.value)} placeholder="Search a PC name, processor, or graphics card" />{query && <button type="button" aria-label="Clear sold PC search" onClick={() => updateFilter('sold-q', '')}><X size={17} aria-hidden="true" /></button>}</label>
         <label className="inventory-sort"><span>System</span><select value={formFactor} onChange={event => updateFilter('sold-type', event.target.value, 'all')}><option value="all">All systems</option><option value="desktop">Desktops</option><option value="laptop">Gaming laptops</option></select></label>
         <label className="inventory-sort"><span>Sort by</span><select value={sort} onChange={event => updateFilter('sold-sort', event.target.value, 'title')}><option value="title">Name: A to Z</option><option value="price-low">Last price: low to high</option><option value="price-high">Last price: high to low</option></select></label>
       </div>

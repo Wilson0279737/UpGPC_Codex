@@ -1,67 +1,93 @@
-import ResponsiveImage from './ui/ResponsiveImage';
+import { ArrowDown, ArrowRight, MapPin, ShoppingBag, Wrench } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { siteConfig, siteContent } from '../config/site';
-import { MapPin, ShoppingBag, Wrench } from 'lucide-react';
-import ActionLink from './ui/ActionLink';
+import ResponsiveImage from './ui/ResponsiveImage';
+import './home-hero.css';
 
-type HeroProps = {
-  compactTop?: boolean;
-  showAddressCard?: boolean;
-};
+const circuitPaths = [
+  'M0 72H106L162 128H223L258 163',
+  'M0 98H94L150 154H211',
+  'M0 438H110L163 385H222L258 349',
+  'M0 464H100L154 410H203',
+  'M640 72H534L478 128H417L382 163',
+  'M640 98H546L490 154H429',
+  'M640 438H530L477 385H418L382 349',
+  'M640 464H540L486 410H437',
+  'M320 0V78L292 106V143',
+  'M320 520V443L348 415V377',
+  'M76 0V30L107 61H144',
+  'M564 520V490L533 459H496',
+];
 
-const Hero = ({ compactTop = false, showAddressCard = true }: HeroProps) => {
-  return (
-    <section
-      id="home"
-      className={`relative overflow-hidden pb-14 sm:pb-20 ${compactTop ? 'pt-5 sm:pt-8' : 'pt-24 sm:pt-28'}`}
-    >
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="hero-banner relative mx-auto min-h-[22rem] w-full max-w-5xl overflow-hidden rounded-[1.4rem] shadow-2xl sm:min-h-80 sm:rounded-[1.75rem] lg:min-h-96">
-          <ResponsiveImage
-            src={siteContent.home.image}
-            sizes="(min-width: 1152px) 1024px, calc(100vw - 32px)"
-            alt={siteContent.home.imageAlt}
-            className="absolute inset-0 h-full w-full object-cover object-center"
-            loading="eager"
-            fetchPriority="high"
-            decoding="async"
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/70 to-black/50"></div>
-
-          <div className="relative flex min-h-[22rem] items-center py-8 sm:min-h-80 lg:min-h-96">
-            <div className="w-full max-w-2xl px-5 sm:px-10 lg:px-16">
-              <h1 className="text-[2rem] font-bold leading-[1.05] text-white sm:text-4xl lg:text-5xl">{siteContent.home.title}</h1>
-              <p className="mt-3 max-w-xl text-[0.98rem] leading-relaxed text-gray-200 sm:mt-4 sm:text-xl">
-                {siteContent.home.description}
-              </p>
-
-              <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-                <ActionLink to="/products" className="w-full sm:w-auto">
-                  <ShoppingBag className="h-5 w-5" />
-                  <span>Shop PCs</span>
-                </ActionLink>
-                <ActionLink to="/services" variant="secondary" className="w-full sm:w-auto">
-                  <Wrench className="h-5 w-5" />
-                  <span>Repairs & upgrades</span>
-                </ActionLink>
-              </div>
-            </div>
-          </div>
+function MachineArtwork() {
+  return <div className="home-machine-stage" aria-label="Upgrade Gaming PCs illuminated brand">
+    <div className="machine-hardware">
+      <ResponsiveImage src={siteContent.home.image} alt="" sizes="(min-width: 1200px) 660px, (min-width: 900px) 50vw, 100vw" className="machine-hardware-photo" loading="eager" decoding="async" fetchPriority="high" />
+    </div>
+    <div className="machine-hardware-shade" aria-hidden="true"/>
+    <div className="machine-board" aria-hidden="true"/>
+    <div className="machine-halo" aria-hidden="true"/>
+    <svg className="machine-circuit" viewBox="0 0 640 520" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true">
+      <g className="machine-circuit-base" stroke="currentColor" strokeWidth="1.2">
+        {circuitPaths.map(path=><path key={path} d={path}/>)}
+        <path d="M42 42H169L204 77M598 42H471L436 77M42 478H169L204 443M598 478H471L436 443"/>
+        <rect x="113" y="113" width="414" height="294" rx="6" strokeDasharray="3 11"/>
+        <circle cx="320" cy="260" r="179" strokeDasharray="1 9"/>
+        <circle cx="320" cy="260" r="164" opacity=".5"/>
+      </g>
+      <g className="machine-circuit-live" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+        {circuitPaths.map(path=><path key={path} d={path} pathLength="1"/>)}
+      </g>
+      <g className="machine-nodes" fill="currentColor">
+        {[[106,72],[162,128],[110,438],[163,385],[534,72],[478,128],[530,438],[477,385],[320,78],[320,443]].map(([x,y])=><circle key={x+':'+y} cx={x} cy={y} r="3"/>)}
+      </g>
+    </svg>
+    <div className="machine-logo-assembly">
+      <div className="machine-logo-edge" aria-hidden="true"/>
+      <div className="home-logo-sign">
+        <div className="machine-logo-inner">
+          <span className="machine-fastener top-left" aria-hidden="true"/><span className="machine-fastener top-right" aria-hidden="true"/>
+          <span className="machine-fastener bottom-left" aria-hidden="true"/><span className="machine-fastener bottom-right" aria-hidden="true"/>
+          <ResponsiveImage src="/ChatGPT Image Jun 9, 2025, 12_57_49 PM.png" alt="Upgrade Gaming PCs LLC" sizes="(min-width: 1200px) 460px, (min-width: 900px) 42vw, 82vw" loading="eager" decoding="async" className="home-logo-image" />
+          <span className="machine-logo-sweep" aria-hidden="true"/>
         </div>
-
-        {showAddressCard && (
-          <div className="hero-address mx-auto mt-6 max-w-2xl rounded-[1.35rem] border border-purple-300/30 bg-purple-800/30 p-5 sm:mt-8 sm:p-6">
-            <div className="flex items-start gap-3">
-              <MapPin className="mt-1 h-6 w-6 flex-shrink-0 text-purple-300" />
-              <div>
-                <a href={siteConfig.googleMapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-base font-semibold text-white underline decoration-purple-300/60 underline-offset-4 hover:decoration-white sm:text-lg">{siteConfig.address}</a>
-                <p className="mt-1 text-sm text-purple-100">Visit our showroom and test before you buy.</p>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
-    </section>
-  );
-};
+      <span className="machine-logo-caption" aria-hidden="true">SWARTZ CREEK <span/> MICHIGAN</span>
+    </div>
+    <div className="machine-frame" aria-hidden="true"><span/><span/><span/><span/></div>
+  </div>;
+}
 
-export default Hero;
+export default function Hero(){
+  return <section id="home" className="home-machine" aria-labelledby="home-title">
+    <div className="home-machine-grid">
+      <div className="machine-story">
+        <div className="machine-intro">
+          <p className="machine-kicker"><span aria-hidden="true"/> GAMING PCS / REPAIR / SWARTZ CREEK</p>
+          <h1 id="home-title" className="home-hero-title">{siteContent.home.title}</h1>
+          <p className="home-hero-description">{siteContent.home.description}</p>
+          <div className="machine-actions">
+            <Link to="/products" className="machine-primary"><ShoppingBag size={19} aria-hidden="true"/> Shop PCs <ArrowRight size={18} aria-hidden="true"/></Link>
+            <Link to="/services" className="machine-secondary"><Wrench size={19} aria-hidden="true"/> Repairs & upgrades</Link>
+          </div>
+          <div className="machine-quick-links"><Link to="/experience">Buying your first gaming PC?</Link><Link to="/visit">Plan an in-store test</Link></div>
+          <a href="#home-showroom" className="machine-scroll-link"><span>See our showroom</span><ArrowDown size={18} aria-hidden="true"/></a>
+        </div>
+      </div>
+      <MachineArtwork />
+    </div>
+    <section id="home-showroom" className="machine-visit" aria-labelledby="machine-visit-title">
+      <div className="machine-visit-copy">
+          <p className="machine-kicker"><span aria-hidden="true"/> FROM THE SCREEN TO THE STORE</p>
+          <h2 id="machine-visit-title">Real hardware.<br/>Real people.</h2>
+          <p>Try a gaming PC in our Swartz Creek showroom, ask questions about the parts, and find out what fits the games you play.</p>
+          <div className="machine-visit-details">
+            <ResponsiveImage src="/optimized/hero-storefront-dusk.jpg" alt="The illuminated Upgrade Gaming PCs storefront on Miller Road" sizes="(min-width: 900px) 160px, 100vw" className="machine-storefront" loading="lazy" decoding="async"/>
+            <div><a className="machine-address" href={siteConfig.googleMapsUrl} target="_blank" rel="noopener noreferrer"><MapPin size={16} aria-hidden="true"/>{siteConfig.address}</a><p>{siteConfig.hoursSummary}</p><p>{siteConfig.hoursNote}</p><Link className="machine-visit-link" to="/visit">Hours & directions <ArrowRight size={16} aria-hidden="true"/></Link></div>
+          </div>
+      </div>
+      <figure className="machine-showroom-photo"><ResponsiveImage src="/optimized/storefront-interior.jpg" alt="Gaming PCs and workstations inside the Swartz Creek showroom" sizes="(min-width: 900px) 50vw, calc(100vw - 32px)" loading="lazy" decoding="async"/><figcaption>Inside the Upgrade Gaming PCs showroom.</figcaption></figure>
+    </section>
+    <div className="machine-handoff" aria-hidden="true"><span/><span className="machine-handoff-node"/><span/></div>
+  </section>;
+}

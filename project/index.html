@@ -12,6 +12,52 @@
     <!--ssg-head-end-->
   </head>
   <body>
+    <!--brand-intro-start-->
+    <div id="brand-intro" class="brand-intro" aria-hidden="true" hidden style="display:none"><div class="brand-field"><div class="brand-grid"></div><div class="brand-halo"></div><svg class="brand-circuit" viewBox="0 0 960 600" fill="none" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><g class="brand-circuit-base" stroke="currentColor" stroke-width="1.3"><path d="M0 94H160L222 156H329L376 203"/><path d="M0 122H147L209 184H308"/><path d="M0 506H160L222 444H329L376 397"/><path d="M0 478H147L209 416H308"/><path d="M960 94H800L738 156H631L584 203"/><path d="M960 122H813L751 184H652"/><path d="M960 506H800L738 444H631L584 397"/><path d="M960 478H813L751 416H652"/><path d="M480 0V106L449 137V187"/><path d="M480 600V494L511 463V413"/><circle cx="480" cy="300" r="224" stroke-dasharray="2 10"/><circle cx="480" cy="300" r="202" opacity=".5"/></g><g class="brand-circuit-live" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path pathLength="1" d="M0 94H160L222 156H329L376 203"/><path pathLength="1" d="M0 122H147L209 184H308"/><path pathLength="1" d="M0 506H160L222 444H329L376 397"/><path pathLength="1" d="M0 478H147L209 416H308"/><path pathLength="1" d="M960 94H800L738 156H631L584 203"/><path pathLength="1" d="M960 122H813L751 184H652"/><path pathLength="1" d="M960 506H800L738 444H631L584 397"/><path pathLength="1" d="M960 478H813L751 416H652"/><path pathLength="1" d="M480 0V106L449 137V187"/><path pathLength="1" d="M480 600V494L511 463V413"/></g></svg><div class="brand-plate"><div class="brand-plate-inner"><span class="brand-screw top-left"></span><span class="brand-screw top-right"></span><span class="brand-screw bottom-left"></span><span class="brand-screw bottom-right"></span><img class="brand-logo" src="/optimized/responsive/logo-480.webp" width="824" height="266" alt="" decoding="async" fetchpriority="high"/><span class="brand-light-sweep"></span></div></div></div></div>
+    <script id="brand-intro-script">
+(() => {
+  const intro = document.getElementById('brand-intro');
+  if (!intro) return;
+  const media = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+  let paused = false;
+  try { paused = localStorage.getItem('upgrade-showroom-motion') === 'paused'; } catch {}
+  const back = performance.getEntriesByType && performance.getEntriesByType('navigation')[0]?.type === 'back_forward';
+  if (location.pathname !== '/' || location.search || location.hash || !media || media.matches || paused || back || document.visibilityState !== 'visible') { intro.remove(); return; }
+  const logo = intro.querySelector('img');
+  let finished = false, deadline = 0, imageDeadline = 0;
+  function finish() {
+    if (finished) return;
+    finished = true; clearTimeout(deadline); clearTimeout(imageDeadline);
+    document.removeEventListener('pointerdown', finish, true);
+    document.removeEventListener('keydown', finish, true);
+    window.removeEventListener('wheel', finish, true);
+    window.removeEventListener('scroll', onScroll);
+    window.removeEventListener('pagehide', finish);
+    document.removeEventListener('visibilitychange', onVisibility);
+    media.removeEventListener?.('change', onPreference);
+    intro.remove();
+  }
+  function onScroll() { if (scrollY > 4) finish(); }
+  function onVisibility() { if (document.visibilityState !== 'visible') finish(); }
+  function onPreference() { if (media.matches) finish(); }
+  document.addEventListener('pointerdown', finish, true);
+  document.addEventListener('keydown', finish, true);
+  window.addEventListener('wheel', finish, {capture:true, passive:true});
+  window.addEventListener('scroll', onScroll, {passive:true});
+  window.addEventListener('pagehide', finish);
+  document.addEventListener('visibilitychange', onVisibility);
+  media.addEventListener?.('change', onPreference);
+  intro.addEventListener('animationend', e => { if(e.target === intro && e.animationName === 'brand-intro-exit') finish(); });
+  logo.addEventListener('error', finish, {once:true});
+  // With no stylesheet, the hidden attribute is never overridden. Fail open if the logo is slow.
+  if (getComputedStyle(intro).getPropertyValue('--brand-styles-ready').trim() !== 'yes') { finish(); return; }
+  intro.hidden = false; intro.style.removeProperty('display');
+  imageDeadline = setTimeout(() => { if (!logo.complete || !logo.naturalWidth) finish(); }, 300);
+  deadline = setTimeout(finish, 1400);
+  if (logo.complete && !logo.naturalWidth) finish();
+})();
+</script>
+    <!--brand-intro-end-->
     <div id="root"><!--ssg-body--></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

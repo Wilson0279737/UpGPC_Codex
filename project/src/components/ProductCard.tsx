@@ -8,7 +8,7 @@ import './product-cards.css';
 
 const checkedDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
-export default function ProductCard({ product, onDetails }: { product: ListedProduct; onDetails: (product: ListedProduct) => void }) {
+export default function ProductCard({ product, onDetails, onCompare, compared=false, compareDisabled=false }: { product: ListedProduct; onDetails: (product: ListedProduct) => void; onCompare?:()=>void; compared?:boolean; compareDisabled?:boolean }) {
   const reserved = product.status === 'reserved';
   const StatusIcon = reserved ? Clock3 : Check;
   const questionUrl = siteConfig.emailHref + '?subject=' + encodeURIComponent('Question about ' + product.title);
@@ -27,6 +27,7 @@ export default function ProductCard({ product, onDetails }: { product: ListedPro
       <ProductSpecs product={product} />
       <div className="pc-card-actions">
         <Link className="pc-action pc-action--primary" to={productPath(product)}>Explore this PC</Link>
+        {onCompare && <button className="compare-toggle" type="button" aria-pressed={compared} disabled={compareDisabled} aria-label={(compared?'Remove from comparison: ':'Compare: ')+product.title} onClick={onCompare}>{compared?'✓ Added to comparison':'＋ Compare this PC'}</button>}
         <button className="discovery-quick-view" type="button" onClick={() => onDetails(product)} aria-label={'Quick view: ' + product.title}>Quick view</button>
         <a className="pc-question-link" href={questionUrl}>{reserved ? 'Ask about a similar PC' : 'Ask a question'}<ArrowUpRight size={15} aria-hidden="true" /></a>
         {product.marketplaceUrl && product.marketplaceVerifiedOn && <p className="pc-checked">Listing checked <time dateTime={product.marketplaceVerifiedOn}>{checkedDate.format(new Date(product.marketplaceVerifiedOn + 'T00:00:00Z'))}</time> · Call to confirm stock</p>}

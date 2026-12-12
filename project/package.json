@@ -12,7 +12,10 @@
     "test:seo": "node scripts/check-built-site.mjs",
     "test:content": "node --test tests/content.test.mjs",
     "test:auth": "node --experimental-strip-types --test tests/auth-session.test.ts",
-    "test": "node --experimental-strip-types --test tests/content.test.mjs tests/auth-session.test.ts"
+    "test": "node --experimental-strip-types --test tests/content.test.mjs tests/auth-session.test.ts tests/compare.test.mjs tests/home-machine.test.ts",
+    "test:compare": "node --test tests/compare.test.mjs",
+    "test:browser": "node tests/storefront-browser.mjs",
+    "test:motion": "node --experimental-strip-types --test tests/home-machine.test.ts"
   },
   "dependencies": {
     "@netlify/identity": "^2.0.1",

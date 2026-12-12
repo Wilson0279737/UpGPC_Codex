@@ -1,3 +1,4 @@
+import { ProductPhoto, PartsExplainer } from '../components/ShopEffects';
 import { Link, useParams } from 'react-router-dom';
 import { Mail, Monitor, Phone } from 'lucide-react';
 import { conditionLabel, formatPcPrice, inventory, soldInventory } from '../config/inventory';
@@ -21,7 +22,7 @@ export default function ProductPage() {
     <nav className="discovery-breadcrumbs" aria-label="Breadcrumb"><Link to="/">Home</Link><span aria-hidden="true">/</span><Link to="/products">Shop PCs</Link><span aria-hidden="true">/</span><span aria-current="page">{product.title}</span></nav>
     <div className="product-page-grid">
       <div className="product-page-photo">
-        {product.image ? <a href={product.image} target="_blank" rel="noopener noreferrer" aria-label={`Open full-size photograph of ${product.title}`}><img src={product.image} alt={product.imageAlt || product.title} width="720" height="960" fetchPriority="high" /></a> : <Monitor size={90} aria-label="Ask to see this PC in the showroom" />}
+        {product.image ? <ProductPhoto key={product.id} src={product.image} alt={product.imageAlt || product.title} /> : <Monitor size={90} aria-label="Ask to see this PC in the showroom" />}
         <p>{sold ? 'Previously sold system · archive photograph' : 'Actual showroom photograph'}</p>
       </div>
       <div className="product-page-copy">
@@ -40,5 +41,6 @@ export default function ProductPage() {
       </div>
     </div>
     <section className="discovery-panel" aria-labelledby="buying-this-pc"><h2 id="buying-this-pc">{sold ? 'Looking for your own setup?' : 'See it before you decide.'}</h2><p>{sold ? 'Browse the current inventory or talk through a custom system with the shop.' : `Play before you pay at ${siteConfig.address}. Call to arrange a visit and confirm this system is on the floor.`}</p><div className="discovery-policy-grid"><div><h3>Warranty</h3><p>{product.warrantyNote || siteContent.policies.warranty}</p></div><div><h3>Pickup & shipping</h3><p>{siteContent.policies.pickup}</p><p>{siteContent.policies.shipping}</p></div></div><div className="discovery-actions"><Link className="discovery-text-link" to="/visit">Plan your visit</Link><Link className="discovery-text-link" to="/policies">Warranty & service information</Link><Link className="discovery-text-link" to="/products">Browse current PCs</Link></div></section>
+    {!sold && <PartsExplainer />}
   </article>;
 }

@@ -1,9 +1,10 @@
 import { ArrowDown } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { soldInventory } from '../config/inventory';
 import ProductInventory from '../components/ProductInventory';
-import SoldProductInventory from '../components/SoldProductInventory';
+import BuyerGuide from '../components/BuyerGuide';
+const SoldProductInventory = lazy(() => import('../components/SoldProductInventory'));
 import '../components/product-cards.css';
 
 export default function ProductsPage() {
@@ -32,10 +33,11 @@ export default function ProductsPage() {
       <div className="shop-intro-row"><div><h1>Find your next PC.</h1><p>Explore the specs. Find your fit. Try it in our Swartz Creek showroom before you decide.</p></div><a className="shop-archive-link" href="#sold-pcs" onClick={() => setArchiveOpen(true)}>View sold PCs<ArrowDown size={17} aria-hidden="true" /></a></div>
     </section>
     <ProductInventory />
+    <div className="studio-container"><BuyerGuide compact /></div>
     {soldInventory.length > 0 && <div className="studio-archive-wrap studio-container">
       <details id="sold-pcs" className="studio-archive" open={archiveOpen} onToggle={event => setArchiveOpen(event.currentTarget.open)}>
         <summary><span><span className="studio-eyebrow">The archive</span><strong>Previously sold PCs</strong><span>Explore {soldInventory.length} sold systems for inspiration. These PCs are no longer available.</span></span><ArrowDown size={22} aria-hidden="true" /></summary>
-        {archiveOpen && <SoldProductInventory />}
+        {archiveOpen && <Suspense fallback={<p role="status" className="agency-small">Opening previously sold PCs…</p>}><SoldProductInventory /></Suspense>}
       </details>
     </div>}
   </>;

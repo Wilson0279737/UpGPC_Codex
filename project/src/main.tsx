@@ -5,6 +5,8 @@ import App from './App.tsx';
 import { AuthProvider } from './auth/AuthProvider';
 import './index.css';
 import './storefront.css';
+import './components/agency.css';
+import './components/brand-loading.css';
 
 const app = (
   <StrictMode>
