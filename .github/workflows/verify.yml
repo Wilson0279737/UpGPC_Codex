@@ -37,7 +37,7 @@ jobs:
         run: npm run test:auth
       - name: Check product comparisons
         run: npm run test:compare
-      - name: Check scroll choreography
+      - name: Check intro timing and fail-open behavior
         run: npm run test:motion
       - name: Report dependency advisories (runtime and development)
         run: node scripts/report-audit.mjs

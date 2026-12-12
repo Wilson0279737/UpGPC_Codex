@@ -36,6 +36,7 @@ async function contextFor(browser,options={}){
 }
 async function load(page,path,hydrate=true,expected=200){
  const response=await page.goto(new URL(path,origin).href,{waitUntil:'domcontentloaded'});
+ await page.locator('#brand-intro:not([hidden])').waitFor({state:'hidden',timeout:3000});
  assert.equal(response.status(),expected);
  await page.locator('main h1').first().waitFor({state:'visible'});
  if(hydrate&&await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)===false){
@@ -69,58 +70,76 @@ try{
   for(const path of basicPaths)await check('Responsive '+width+'px '+path,async()=>{await load(page,path);await noOverflow(page);});
   if([320,390,1440].includes(width)){await load(page,'/');await page.screenshot({path:'qa-results/home-'+width+'.png',fullPage:true,animations:'disabled'});}
  }
- await check('Scroll-driven homepage: standby, ignition, power, showroom, inventory and reverse',async()=>{
-  await page.setViewportSize({width:1440,height:900});
-  await load(page,'/');
-  const root=page.locator('.home-machine-grid'),stage=page.locator('.home-machine-stage'),logo=page.locator('.home-logo-image');
-  await root.locator('.home-logo-image').waitFor();
-  await wait(()=>root.evaluate(el=>el.dataset.machineActive==='true'&&Number(el.dataset.machineTravel)>100),'scroll choreography active');
-  await wait(()=>logo.evaluate(i=>i.complete&&i.naturalWidth>0),'actual logo loaded');
+ await check('Fullscreen startup logo reveal, reload and immediate dismissal',async()=>{
+  const cx=await contextFor(chromiumBrowser,{viewport:{width:1440,height:900}});
+  try{
+   const p=await cx.newPage();
+   await p.goto(origin+'/',{waitUntil:'domcontentloaded'});
+   const intro=p.locator('#brand-intro:not([hidden])');
+   await intro.waitFor({state:'visible'});
+   await wait(()=>intro.locator('.brand-logo').evaluate(i=>i.complete&&i.naturalWidth>0),'startup logo');
+   const bounds=await intro.evaluate(el=>{const r=el.getBoundingClientRect(),logo=el.querySelector('.brand-logo').getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,vw:innerWidth,vh:innerHeight,logoVisible:logo.left>=0&&logo.right<=innerWidth&&logo.top>=0&&logo.bottom<=innerHeight};});
+   assert.ok(bounds.x===0&&bounds.y===0&&bounds.w===bounds.vw&&bounds.h===bounds.vh&&bounds.logoVisible,JSON.stringify(bounds));
+   assert.equal((await intro.innerText()).trim(),'');
+   await p.waitForTimeout(230);await p.screenshot({path:'qa-results/brand-startup-desktop.png',animations:'allow'});
+   await intro.waitFor({state:'hidden',timeout:2200});await p.locator('.machine-primary').waitFor();
+   await p.screenshot({path:'qa-results/brand-home-desktop.png',animations:'disabled'});
+   await p.reload({waitUntil:'domcontentloaded'});await intro.waitFor({state:'visible'});
+   await p.keyboard.press('Escape');await intro.waitFor({state:'hidden',timeout:1000});
+   await p.setViewportSize({width:390,height:844});
+   await p.reload({waitUntil:'domcontentloaded'});await intro.waitFor({state:'visible'});
+   await wait(()=>intro.locator('.brand-logo').evaluate(i=>i.complete&&i.naturalWidth>0),'mobile startup logo');
+   assert.ok(await intro.locator('.brand-logo').evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight;}));
+   await p.waitForTimeout(230);await p.screenshot({path:'qa-results/brand-startup-mobile.png',animations:'allow'});
+   await intro.waitFor({state:'hidden',timeout:2200});await noOverflow(p);
+   await p.screenshot({path:'qa-results/brand-home-mobile.png',animations:'disabled'});
+   await p.reload({waitUntil:'domcontentloaded'});await intro.waitFor({state:'visible'});
+   await p.mouse.click(30,100);await intro.waitFor({state:'hidden',timeout:1000});
+   await p.reload({waitUntil:'domcontentloaded'});await intro.waitFor({state:'visible'});
+   await p.mouse.wheel(0,140);await intro.waitFor({state:'hidden',timeout:1000});
+  }finally{await cx.close();}
+ });
+ await check('Homepage normal scroll and instant navigation do not replay intro',async()=>{
+  await page.setViewportSize({width:390,height:844});await load(page,'/');
+  assert.equal(await page.locator('.home-machine-stage').evaluate(el=>getComputedStyle(el).position),'relative');
+  assert.equal(await page.locator('.machine-status,[data-machine-progress]').count(),0);
   assert.equal(await page.locator('main h1').innerText(),'Play before you pay.');
-  await page.evaluate(()=>scrollTo(0,0));
-  const read=()=>root.evaluate(el=>({p:Number(el.dataset.machineProgress),scene:el.dataset.machineScene,logo:getComputedStyle(el).getPropertyValue('--machine-logo-opacity').trim(),portal:getComputedStyle(el).getPropertyValue('--machine-shop-opacity').trim()}));
-  const go=async(p)=>{
-   await root.evaluate((el,p)=>{const start=el.getBoundingClientRect().top+window.scrollY-Number(el.dataset.machineAnchor);window.scrollTo(0,Math.max(0,start+Number(el.dataset.machineTravel)*p));},p);
-   await wait(async()=>Math.abs((await read()).p-p)<.025,'scroll progress '+p);
-   return read();
-  };
-  await go(0);assert.equal((await read()).scene,'standby');
-  await page.screenshot({path:'qa-results/machine-01-standby-desktop.png',animations:'disabled'});
-  const first=await go(.19);assert.equal(first.scene,'ignition');
-  await page.screenshot({path:'qa-results/machine-02-ignition-desktop.png',animations:'disabled'});
-  const full=await go(.50);assert.equal(full.scene,'power');assert.equal(full.logo,'1.0000');
-  assert.ok(Math.abs(await stage.evaluate(el=>el.getBoundingClientRect().top)-112)<3,'decorative panel sticks without intercepting scroll');
-  await page.screenshot({path:'qa-results/machine-03-full-power-desktop.png',animations:'disabled'});
-  const open=await go(.76);assert.equal(open.scene,'showroom');assert.ok(Number(open.portal)>.7);
-  await page.screenshot({path:'qa-results/machine-04-showroom-desktop.png',animations:'disabled'});
-  const end=await go(1);assert.equal(end.scene,'inventory');assert.equal(end.logo,'0.0000');
-  await page.screenshot({path:'qa-results/machine-05-inventory-transition.png',animations:'disabled'});
-  await page.locator('#on-the-floor').scrollIntoViewIfNeeded();
-  await page.locator('#floor-title').waitFor({state:'visible'});
-  await page.screenshot({path:'qa-results/machine-06-current-inventory.png',animations:'disabled'});
-  await go(.19);const back=await read();assert.equal(back.scene,'ignition');assert.ok(Math.abs(back.p-first.p)<.01);
-  await go(0);assert.equal((await read()).scene,'standby');
-  await go(.83);await go(.1);await go(.65);
-  await page.setViewportSize({width:1024,height:768});await noOverflow(page);await go(.45);assert.equal((await read()).scene,'power');
-  await page.reload({waitUntil:'domcontentloaded'});await wait(()=>root.evaluate(el=>el.dataset.machineActive==='true'),'reload initialization');
-  const sync=await root.evaluate(el=>{const expected=Math.max(0,Math.min(1,(Number(el.dataset.machineAnchor)-el.getBoundingClientRect().top)/Number(el.dataset.machineTravel)));return Math.abs(Number(el.dataset.machineProgress)-expected);});assert.ok(sync<.04);
-  await page.setViewportSize({width:390,height:844});await load(page,'/');await noOverflow(page);await go(0);
-  await page.screenshot({path:'qa-results/machine-01-standby-mobile.png',animations:'disabled'});
-  await go(.45);assert.equal((await read()).scene,'power');
-  const visible=await stage.evaluate(el=>{const r=el.getBoundingClientRect();const header=document.querySelector('.studio-header').getBoundingClientRect();return Math.min(r.bottom,innerHeight)-Math.max(r.top,header.bottom);});assert.ok(visible>100,'the illuminated art is still visible on a phone');
-  await page.screenshot({path:'qa-results/machine-03-full-power-mobile.png',animations:'disabled'});
-  await go(.90);assert.equal((await read()).scene,'showroom');
-  await page.screenshot({path:'qa-results/machine-04-portal-mobile.png',animations:'disabled'});
-  await page.locator('.machine-mobile-showroom img').scrollIntoViewIfNeeded();await wait(()=>page.locator('.machine-mobile-showroom img').evaluate(i=>i.complete&&i.naturalWidth>0),'mobile showroom image loaded');
-  await page.screenshot({path:'qa-results/machine-04-showroom-mobile.png',animations:'disabled'});
-  await page.getByRole('button',{name:'Pause decorative motion'}).click();
-  await wait(()=>root.evaluate(el=>el.dataset.machineActive==='false'),'paused choreography');
-  assert.equal(await root.evaluate(el=>el.dataset.machineProgress),'0');
-  await page.getByRole('button',{name:'Enable decorative motion'}).click();
-  await wait(()=>root.evaluate(el=>el.dataset.machineActive==='true'),'resume choreography');
-  await page.evaluate(()=>scrollTo(0,0));await noOverflow(page);
-  assert.equal(await page.locator('.machine-primary').getAttribute('href'),'/products');
-  assert.equal(await page.locator('.machine-secondary').getAttribute('href'),'/services');
+  await page.locator('.machine-showroom-photo img').scrollIntoViewIfNeeded();
+  await wait(()=>page.locator('.machine-showroom-photo img').evaluate(i=>i.complete&&i.naturalWidth>0),'showroom photo loaded');
+  await noOverflow(page);await page.evaluate(()=>scrollTo(0,0));
+  await page.locator('.machine-primary').click();await page.waitForURL('**/products');
+  assert.equal(await page.locator('#brand-intro,.route-brand-art').count(),0);
+  await page.goBack();await page.locator('.machine-primary').waitFor();
+  assert.equal(await page.locator('#brand-intro,.route-brand-art').count(),0);
+ });
+ await check('Delayed route uses branded fallback only while genuinely pending',async()=>{
+  const cx=await contextFor(chromiumBrowser,{viewport:{width:390,height:844}});
+  try {
+   const p=await cx.newPage();await load(p,'/');
+   await p.route(/\/assets\/ExperiencePage-[^/]+\.js$/,async route=>{await new Promise(resolve=>setTimeout(resolve,1000));await route.continue();});
+   await p.locator('.machine-quick-links a[href="/experience"]').click();
+   await p.locator('.route-brand-art').waitFor({state:'visible',timeout:3000});
+   await p.screenshot({path:'qa-results/brand-real-route-loading.png',animations:'allow'});
+   await p.locator('.route-brand-loading').waitFor({state:'hidden',timeout:4000});
+   await p.locator('#exploded-view').waitFor();
+   assert.equal(await p.locator('#brand-intro,.route-brand-art').count(),0);
+   await p.goBack();await p.locator('.machine-primary').waitFor();
+   await p.locator('.machine-quick-links a[href="/experience"]').click();
+   await p.locator('#exploded-view').waitFor();
+   assert.equal(await p.locator('.route-brand-art').count(),0);
+  }finally{await cx.close();}
+ });
+ await check('Failed lazy route offers a recovery path instead of an endless loader',async()=>{
+  const cx=await contextFor(chromiumBrowser);
+  try{
+   const p=await cx.newPage();await load(p,'/');
+   await p.route(/\/assets\/ExperiencePage-[^/]+\.js$/,route=>route.abort('failed'));
+   await p.locator('.machine-quick-links a[href="/experience"]').click();
+   await p.getByRole('heading',{name:'This page couldn’t open.'}).waitFor({timeout:6000});
+   await p.getByRole('button',{name:'Reload page'}).waitFor();
+   assert.equal(await p.locator('.route-brand-loading').count(),0);
+   await p.locator('.route-load-error').getByRole('link',{name:'Shop PCs'}).click();await p.waitForURL('**/products');
+  }finally{await cx.close();}
  });
  await check('Homepage keyboard shopping and repair navigation',async()=>{
   await page.setViewportSize({width:390,height:844});await load(page,'/');
@@ -144,7 +163,7 @@ try{
    await sp.waitForTimeout(500);
    console.log('MACHINE THROTTLED LAB '+JSON.stringify(await sp.evaluate(()=>({...window.__qaMetrics,navigationMs:Math.round(performance.getEntriesByType('navigation')[0].duration)}))));
    await sp.evaluate(()=>scrollTo(0,55));
-   await wait(()=>sp.locator('.home-machine-grid').evaluate(el=>Number(el.dataset.machineProgress)>.1),'throttled scroll updates',12000);
+   assert.equal(await sp.locator('#brand-intro').count(),0);await noOverflow(sp);
    await sp.screenshot({path:'qa-results/machine-throttled-mobile.png',animations:'disabled'});
   }finally{await slow.close();}
  });
@@ -201,10 +220,10 @@ try{
  await ctx.close();
  const reduced=await contextFor(chromiumBrowser,{reducedMotion:'reduce',viewport:{width:320,height:740},hasTouch:true,isMobile:true});
  const rp=await reduced.newPage();
- await check('Reduced motion and touch alternatives',async()=>{await load(rp,'/',false);await rp.getByText('Motion reduced by device').waitFor();assert.equal(await rp.locator('.home-machine-grid').getAttribute('data-machine-active'),'false');assert.equal(await rp.locator('.home-logo-sign').evaluate(el=>getComputedStyle(el).animationName),'none');await rp.evaluate(()=>scrollTo(0,180));assert.equal(await rp.locator('.home-machine-grid').getAttribute('data-machine-progress'),'0');await load(rp,'/about',false);await rp.getByText('Motion reduced by device').waitFor();assert.equal(await rp.getByRole('button',{name:'Explore this photo in motion'}).count(),0);await load(rp,'/experience',false);await rp.getByRole('button',{name:'Separate the parts'}).click();await rp.locator('.agency-parts-visual.is-expanded').waitFor();await noOverflow(rp);});
+ await check('Reduced motion and touch alternatives',async()=>{await load(rp,'/',false);await rp.getByText('Motion reduced by device').waitFor();assert.equal(await rp.locator('#brand-intro').count(),0);assert.equal(await rp.locator('.home-logo-sign').evaluate(el=>getComputedStyle(el).animationName),'none');await rp.evaluate(()=>scrollTo(0,180));assert.equal(await rp.locator('[data-machine-progress]').count(),0);await load(rp,'/about',false);await rp.getByText('Motion reduced by device').waitFor();assert.equal(await rp.getByRole('button',{name:'Explore this photo in motion'}).count(),0);await load(rp,'/experience',false);await rp.getByRole('button',{name:'Separate the parts'}).click();await rp.locator('.agency-parts-visual.is-expanded').waitFor();await noOverflow(rp);});
  await reduced.close();
  const nojs=await contextFor(chromiumBrowser,{javaScriptEnabled:false});const np=await nojs.newPage();
- for(const path of ['/','/products','/experience','/services/repairs'])await check('Readable without JS '+path,async()=>{await load(np,path,false);assert.ok((await np.locator('main').innerText()).length>100);});
+ for(const path of ['/','/products','/experience','/services/repairs'])await check('Readable without JS '+path,async()=>{await load(np,path,false);assert.ok((await np.locator('main').innerText()).length>100);assert.equal(await np.locator('#brand-intro:not([hidden])').count(),0);});
  await nojs.close();
  for(const [name,engine] of [['Firefox',firefox],['WebKit',webkit]]){
   let b;await check(name+' smoke',async()=>{b=await engine.launch({headless:true});const cx=await contextFor(b,{viewport:{width:390,height:844}});const p=await cx.newPage();await load(p,'/products');await noOverflow(p);if(catalog.length){await p.locator('.compare-toggle').first().click();await countSelected(p,1);}await load(p,'/experience');await p.getByRole('button',{name:'Separate the parts'}).click();await p.locator('.agency-parts-visual.is-expanded').waitFor();await cx.close();});await b?.close();

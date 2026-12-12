@@ -15,7 +15,7 @@ export default function HomePage() {
     <Hero />
     <section id="on-the-floor" className="studio-wrap classic-stock" aria-labelledby="floor-title">
       <div className="studio-section-heading">
-        <div><p className="home-stock-kicker">05 / On the showroom floor</p><h2 id="floor-title" className="home-stock-title">Find your next PC.</h2></div>
+        <div><p className="home-stock-kicker">On the showroom floor</p><h2 id="floor-title" className="home-stock-title">Find your next PC.</h2></div>
         <ActionLink to="/products" variant="secondary">Shop all PCs<ArrowRight size={18} aria-hidden="true" /></ActionLink>
       </div>
       <BudgetLinks />

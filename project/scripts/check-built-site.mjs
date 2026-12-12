@@ -159,7 +159,10 @@ console.log('Contextual effects, buyer guide, inquiry and comparison HTML verifi
 assert.match(pages.get('/').body,/class="home-logo-image"/,'The original logo appears in static homepage HTML.');
 assert.match(pages.get('/visit').body,/hero-storefront-dusk-/,'The visit photo uses an upright responsive asset.');
 
-assert.match(pages.get('/').body,/data-machine-active="false"/,'Static HTML has a readable motion-free hero.');
+assert.match(pages.get('/').body,/id="brand-intro"[^>]*hidden/,'The startup reveal is hidden without JS.');
+assert.doesNotMatch(pages.get('/').body,/data-machine-(?:active|progress|scene)|class="machine-status/,'No scroll timeline or stage labels.');
+assert.doesNotMatch(pages.get('/products').body,/id="brand-intro"/,'Product browsing has no startup overlay.');
+assert.doesNotMatch(pages.get('/account').body,/id="brand-intro"/,'Account callbacks have no startup overlay.');
 assert.match(pages.get('/').body,/id="home-showroom"/,'The showroom is available as static content.');
 assert.match(pages.get('/').body,/id="on-the-floor"/,'The inventory handoff is crawlable.');
 assert.doesNotMatch(pages.get('/products').body,/class="home-machine-grid"/,'Machine scene is homepage-only.');

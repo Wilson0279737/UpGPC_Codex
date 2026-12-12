@@ -33,7 +33,7 @@
 .machine-address svg{flex:none;color:var(--home-blue)}
 .machine-visit-link{font-size:.84rem;min-height:44px}
 .home-machine-stage{position:relative;display:grid;place-items:center;min-width:0;height:clamp(380px,59vh,540px);border:1px solid #4b5d74;border-radius:5px;background:#0a111c;overflow:hidden;isolation:isolate;pointer-events:none;--frame-line:#8ed5ff}
-.machine-hardware,.machine-hardware-shade,.machine-board,.machine-halo,.machine-circuit,.machine-portal,.machine-frame{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.machine-hardware,.machine-hardware-shade,.machine-board,.machine-halo,.machine-circuit,.machine-frame{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .machine-hardware{overflow:hidden;opacity:var(--machine-hardware-opacity)}
 .machine-hardware-photo{width:100%;height:100%;object-fit:cover;object-position:center 43%;transform:scale(var(--machine-hardware-scale))}
 .machine-hardware-shade{background:linear-gradient(180deg,#080e1988,transparent 26%,#08101b22 67%,#08101bde),linear-gradient(90deg,#07101a77,transparent 50%,#07101a44)}
@@ -55,31 +55,13 @@
 .machine-logo-sweep{position:absolute;inset:-30% auto -30% 0;width:70%;transform:translateX(var(--machine-sweep-x)) skewX(-19deg);background:linear-gradient(90deg,transparent,#9ce5ff0d 30%,#d7f5ff54 49%,#9ce5ff0d 65%,transparent);opacity:var(--machine-sweep-opacity);pointer-events:none}
 .machine-logo-caption{display:flex;align-items:center;justify-content:center;gap:.6rem;color:#c2d8e9;font-size:.65rem;letter-spacing:.22em;font-weight:700;margin-top:17px;white-space:nowrap}
 .machine-logo-caption>span{width:15px;height:1px;background:#8bb5d8}
-.machine-portal{z-index:3;overflow:hidden;opacity:var(--machine-shop-opacity);clip-path:inset(var(--machine-portal-y) var(--machine-portal-x));background:#111a26}
-.machine-portal-photo{width:100%;height:100%;object-fit:cover;object-position:center;transform:scale(var(--machine-shop-scale))}
-.machine-portal-shade{position:absolute;inset:0;background:linear-gradient(0deg,#07111bea 0%,#07111b35 27%,transparent 60%)}
-.machine-portal-caption{position:absolute;bottom:65px;left:clamp(18px,4vw,38px);color:#fff;display:grid;gap:5px}
-.machine-portal-caption span{font-size:.68rem;font-weight:750;letter-spacing:.14em;color:#cce9ff}
-.machine-portal-caption strong{font-size:clamp(1.7rem,3.5vw,3.1rem);font-weight:800;letter-spacing:-.055em;line-height:1}
 .machine-frame{z-index:4;inset:12px;width:auto;height:auto}
 .machine-frame>span{width:16px;height:16px;position:absolute;border:1px solid var(--frame-line);opacity:.6}
 .machine-frame>span:nth-child(1){top:0;left:0;border-right:0;border-bottom:0}.machine-frame>span:nth-child(2){top:0;right:0;border-left:0;border-bottom:0}.machine-frame>span:nth-child(3){bottom:0;left:0;border-right:0;border-top:0}.machine-frame>span:nth-child(4){bottom:0;right:0;border-left:0;border-top:0}
-.machine-status{position:absolute;z-index:5;bottom:0;left:0;right:0;display:flex;align-items:center;gap:13px;min-height:44px;padding:8px 20px;background:#091320e8;border-top:1px solid #87b7de38;color:#d4e7f7;font-size:.67rem;font-weight:750;letter-spacing:.13em}
-.machine-status-text{display:flex;align-items:center;gap:7px;min-width:120px}
-.machine-status-dot{width:6px;height:6px;border-radius:50%;background:#94d9ff;box-shadow:0 0 9px #4bb7ff}
-.machine-status-label::after{content:"01 / STANDBY"}
-[data-machine-scene=ignition] .machine-status-label::after{content:"02 / IGNITION"}
-[data-machine-scene=power] .machine-status-label::after{content:"03 / FULL POWER"}
-[data-machine-scene=showroom] .machine-status-label::after{content:"04 / SHOWROOM"}
-[data-machine-scene=inventory] .machine-status-label::after{content:"05 / EXPLORE"}
-.machine-status-track{height:2px;flex:1;background:#40536a;overflow:hidden}
-.machine-status-track>span{display:block;height:100%;background:#9ce1ff;transform:scaleX(var(--machine-progress));transform-origin:left}
-.machine-status-end{color:#a9c0d3;font-variant-numeric:tabular-nums}
 .machine-handoff{display:flex;align-items:center;gap:9px;max-width:var(--home-width);width:calc(100% - 64px);margin:20px auto 0;padding:0 0 32px}
 .machine-handoff>span:not(.machine-handoff-node){height:1px;flex:1;background:linear-gradient(90deg,#34455a,#81c9fc)}
 .machine-handoff>span:last-child{transform:rotate(180deg)}
 .machine-handoff-node{width:9px;height:9px;border:1px solid #b4e7ff;transform:rotate(45deg);background:#203f5a;box-shadow:0 0 16px #61baff50}
-@media(min-width:900px) and (min-height:660px){[data-machine-active=true] .home-machine-stage{position:sticky;top:112px;align-self:start}}
 @media(max-width:1100px) and (min-width:900px){.home-machine-grid{gap:30px}.home-hero-title{font-size:clamp(3rem,5.4vw,4.4rem)}.machine-actions{gap:8px}.machine-primary,.machine-secondary{padding:.75rem .9rem}}
 @media(max-width:899px){
  .home-machine{padding-top:104px}
@@ -97,7 +79,6 @@
  .home-machine-stage{min-height:180px;aspect-ratio:1.47}.machine-logo-assembly{width:86%}.machine-logo-inner{padding:19px 17px}
  .machine-logo-caption{margin-top:9px;font-size:.51rem;letter-spacing:.13em}.machine-logo-edge{inset:-6px -5px 17px;transform:translate(2px,2px)}
  .machine-frame{inset:8px}.machine-frame>span{width:10px;height:10px}
- .machine-status{min-height:32px;padding:6px 11px;font-size:.57rem;gap:8px;letter-spacing:.09em}.machine-status-text{min-width:99px}
  .machine-portal-caption{bottom:43px;left:15px}.machine-portal-caption strong{font-size:1.65rem}
  .machine-intro{padding-top:6px}.home-hero-title{font-size:clamp(2.42rem,10vw,3.15rem)}.home-hero-description{font-size:.99rem}
  .machine-kicker{font-size:.62rem;letter-spacing:.09em}.machine-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
@@ -135,19 +116,16 @@
 .home-page .discovery-panel p,.home-page .agency-section p{color:var(--home-muted)}
 @media(max-width:767px){.home-page .studio-section-heading{gap:12px}.home-page .studio-featured-copy{padding:17px}.home-page .studio-featured-grid{gap:16px}}
 
-/* Mobile art direction: complete the reveal before the panel leaves the visible area.
-   An actual interior photograph then carries the visual story into the readable content. */
-.home-machine-grid{--machine-logo-brightness:.99;--machine-hardware-opacity:.31;--machine-halo-opacity:.39;--machine-trace-opacity:.38}
-[data-machine-active=false]{--machine-logo-brightness:1.12;--machine-hardware-opacity:.43;--machine-halo-opacity:.6;--machine-trace-opacity:.65;--machine-trace-offset:0}
-.machine-mobile-showroom{display:none;margin:0}
-@media(max-width:899px){
- .machine-mobile-showroom{display:block;margin:1.1rem 0 1.25rem;border:1px solid #42536a;background:#111b29;border-radius:4px;overflow:hidden}
- .machine-mobile-showroom img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
- .machine-mobile-showroom figcaption{font-size:.75rem;line-height:1.5;color:#c3cedd;padding:.6rem .75rem}
- .machine-visit-details{border-top:1px solid #34455a;padding-top:.9rem}
- .machine-visit-details .machine-storefront{object-position:center 40%}
-}
-@media(prefers-reduced-motion:reduce){.machine-logo-assembly,.machine-hardware-photo,.machine-portal-photo{transform:none!important}}
 
-/* Caption waits until the aperture is completely open: no clipped words. */
-.machine-portal-caption{opacity:var(--machine-caption-opacity,0)}
+/* A static hero and separate showroom: no sticky viewport or scroll-driven transforms. */
+.home-machine-grid{align-items:center;--machine-logo-brightness:1.12;--machine-hardware-opacity:.58;--machine-halo-opacity:.72;--machine-trace-opacity:.82;--machine-trace-offset:0}
+.home-machine-stage{position:relative;top:auto}
+.machine-intro{min-height:0;padding:28px 0 34px}
+.machine-visit{display:grid;grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);align-items:center;gap:clamp(26px,4vw,64px);width:calc(100% - 64px);max-width:var(--home-width);margin:36px auto 0;padding:30px 0 8px;min-height:0}
+.machine-visit-copy{min-width:0}
+.machine-visit-copy>p:not(.machine-kicker){font-size:1rem;line-height:1.65;color:var(--home-muted);margin:.85rem 0 1.15rem;max-width:46ch}
+.machine-showroom-photo{min-width:0;margin:0;overflow:hidden;border:1px solid #42536a;background:#111b29;border-radius:5px}
+.machine-showroom-photo img{display:block;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover}
+.machine-showroom-photo figcaption{padding:.65rem .85rem;font-size:.78rem;line-height:1.5;color:#c3cedd}
+@media(max-width:899px){.machine-visit{grid-template-columns:minmax(0,1fr);width:calc(100% - 40px);max-width:660px;margin:20px auto 0;gap:18px;padding:24px 0 4px}.machine-intro{padding:6px 0 12px}.machine-visit-details{border-top:1px solid #34455a;padding-top:.9rem}.machine-showroom-photo img{aspect-ratio:16/9}}
+@media(max-width:480px){.machine-visit{width:calc(100% - 32px);gap:14px}.machine-intro{padding-bottom:4px}}

@@ -44,7 +44,8 @@ for (const { pathname } of [...entries, { pathname: '/404' }]) {
   const stylesheets = moduleId ? [...new Set(collectStyles(moduleId))]
     .filter(filename => !template.includes(`href="/${filename}"`)) : [];
   const routeStyles = stylesheets.map(filename => `<link rel="stylesheet" href="/${escape(filename)}" data-route-stylesheet />`).join('\n    ');
-  const html = template
+  const documentTemplate = pathname === '/' ? template : template.replace(/<!--brand-intro-start-->[\s\S]*?<!--brand-intro-end-->/, '');
+  const html = documentTemplate
     .replace(/<!--ssg-head-start-->[\s\S]*?<!--ssg-head-end-->/, () => page.head)
     .replace('</head>', () => `${routeStyles ? `    ${routeStyles}\n  ` : ''}</head>`)
     .replace('<div id="root"><!--ssg-body--></div>', () => `<div id="root" data-prerendered="${escape(pathname)}">${page.body}</div>`);
