@@ -62,6 +62,7 @@ for (const product of [...inventory, ...sold]) {
   assert.ok(page, `${pathname}: product has its own document`);
   assert.ok(page.body.includes(product.title), `${pathname}: product title is delivered in body HTML`);
   for (const field of ['cpu', 'gpu', 'ram', 'storage']) if (product[field]) assert.ok(page.body.includes(product[field]), `${pathname}: ${field} is visible`);
+  if (product.warrantyNote) assert.ok(page.body.includes(product.warrantyNote), `${pathname}: verified product warranty note is visible in initial HTML`);
   const schema = page.graph.find(node => node['@type'] === 'Product');
   assert.ok(schema, `${pathname}: Product data is present`);
   assert.equal(schema.name, product.title);

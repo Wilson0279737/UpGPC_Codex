@@ -49,6 +49,7 @@ export function productProblems(product) {
   text(errors, product.imageAlt, 'Photo description', 300, false);
   for (const key of ['cpu', 'gpu', 'ram', 'storage']) text(errors, product[key], key, 300, false);
   text(errors, product.brand, 'System brand', 160, false);
+  text(errors, product.warrantyNote, 'PC warranty note', 3000, false);
   if (product.condition != null && product.condition !== '' && !['new','used','refurbished'].includes(product.condition)) errors.push('Choose new, used, or refurbished, or leave condition blank until verified.');
   if (product.updatedAt != null && product.updatedAt !== '' && !realDate(product.updatedAt)) errors.push('Content update date must be a real date in YYYY-MM-DD format.');
   const hasMarketplaceUrl = product.marketplaceUrl != null && product.marketplaceUrl !== '';

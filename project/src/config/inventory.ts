@@ -17,6 +17,7 @@ export type Product = {
   marketplaceVerifiedOn?: string;
   brand?: string;
   condition?: 'new' | 'used' | 'refurbished';
+  warrantyNote?: string;
   updatedAt?: string;
 };
 

@@ -159,6 +159,15 @@ test('content modification dates reject impossible dates rather than inventing s
   for (const updatedAt of ['2026-02-29','2026-04-31','tomorrow',false]) assert.ok(productProblems({...pc,updatedAt}).some(error=>error.includes('Content update date')));
 });
 
+test('product warranty notes are optional bounded text and use the shared CMS validation',()=>{
+  for (const warrantyNote of [undefined, null, '', 'The showroom card lists a 3-month warranty. Ask the shop for coverage details.']) {
+    assert.deepEqual(productProblems({...pc,warrantyNote}), []);
+  }
+  for (const warrantyNote of [false, {}, 123, '   ', 'x'.repeat(3001)]) {
+    assert.ok(productProblems({...pc,warrantyNote}).some(error=>error.includes('PC warranty note')));
+  }
+});
+
 test('opening schedules cannot be removed, overlap days, or contain invalid times',()=>{
   for (const openingHours of [undefined,null,[],[{days:['Monday'],opens:'25:00',closes:'17:00'}],[{days:['Monday'],opens:'11:00',closes:'17:00'},{days:['Monday'],opens:'12:00',closes:'16:00'}]]) {
     assert.ok(siteProblems({...site,business:{...site.business,openingHours}}).some(error=>/hours/i.test(error)));

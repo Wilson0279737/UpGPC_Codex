@@ -643,6 +643,14 @@
           "hint": "The actual brand of the system, if known. Do not put a component brand here."
         },
         {
+          "name": "warrantyNote",
+          "label": "Warranty information for this PC",
+          "widget": "text",
+          "required": false,
+          "maxlength": 3000,
+          "hint": "Add only verified warranty information that applies to this specific PC. Leave blank to show the general warranty information."
+        },
+        {
           "name": "updatedAt",
           "label": "Content last meaningfully updated",
           "widget": "string",
