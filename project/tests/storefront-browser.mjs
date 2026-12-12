@@ -107,8 +107,11 @@ try{
   await page.setViewportSize({width:390,height:844});await load(page,'/');await noOverflow(page);await go(0);
   await page.screenshot({path:'qa-results/machine-01-standby-mobile.png',animations:'disabled'});
   await go(.45);assert.equal((await read()).scene,'power');
+  const visible=await stage.evaluate(el=>{const r=el.getBoundingClientRect();const header=document.querySelector('.studio-header').getBoundingClientRect();return Math.min(r.bottom,innerHeight)-Math.max(r.top,header.bottom);});assert.ok(visible>100,'the illuminated art is still visible on a phone');
   await page.screenshot({path:'qa-results/machine-03-full-power-mobile.png',animations:'disabled'});
-  await page.locator('#home-showroom').scrollIntoViewIfNeeded();
+  await go(.90);assert.equal((await read()).scene,'showroom');
+  await page.screenshot({path:'qa-results/machine-04-portal-mobile.png',animations:'disabled'});
+  await page.locator('.machine-mobile-showroom img').scrollIntoViewIfNeeded();await wait(()=>page.locator('.machine-mobile-showroom img').evaluate(i=>i.complete&&i.naturalWidth>0),'mobile showroom image loaded');
   await page.screenshot({path:'qa-results/machine-04-showroom-mobile.png',animations:'disabled'});
   await page.getByRole('button',{name:'Pause decorative motion'}).click();
   await wait(()=>root.evaluate(el=>el.dataset.machineActive==='false'),'paused choreography');
@@ -118,6 +121,32 @@ try{
   await page.evaluate(()=>scrollTo(0,0));await noOverflow(page);
   assert.equal(await page.locator('.machine-primary').getAttribute('href'),'/products');
   assert.equal(await page.locator('.machine-secondary').getAttribute('href'),'/services');
+ });
+ await check('Homepage keyboard shopping and repair navigation',async()=>{
+  await page.setViewportSize({width:390,height:844});await load(page,'/');
+  await page.locator('#main-content').focus();await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('href')),'/products');
+  await page.keyboard.press('Enter');await page.waitForURL('**/products');
+  await load(page,'/');await page.locator('.machine-secondary').focus();await page.keyboard.press('Enter');await page.waitForURL('**/services');
+ });
+ await check('Mobile simulated slow network and CPU: actual logo and functional links',async()=>{
+  const slow=await contextFor(chromiumBrowser,{viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});
+  try{
+   const sp=await slow.newPage();sp.setDefaultTimeout(20000);
+   const cdp=await slow.newCDPSession(sp);
+   await cdp.send('Network.enable');
+   await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:120,downloadThroughput:312500,uploadThroughput:93750,connectionType:'cellular4g'});
+   await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
+   await load(sp,'/');
+   await wait(()=>sp.locator('.home-logo-image').evaluate(i=>i.complete&&i.naturalWidth>0),'throttled logo',20000);
+   await sp.locator('.machine-primary').waitFor({state:'visible'});await noOverflow(sp);
+   await sp.waitForLoadState('load');
+   await sp.waitForTimeout(500);
+   console.log('MACHINE THROTTLED LAB '+JSON.stringify(await sp.evaluate(()=>({...window.__qaMetrics,navigationMs:Math.round(performance.getEntriesByType('navigation')[0].duration)}))));
+   await sp.evaluate(()=>scrollTo(0,55));
+   await wait(()=>sp.locator('.home-machine-grid').evaluate(el=>Number(el.dataset.machineProgress)>.1),'throttled scroll updates',12000);
+   await sp.screenshot({path:'qa-results/machine-throttled-mobile.png',animations:'disabled'});
+  }finally{await slow.close();}
  });
  await check('Visit photographs use upright assets at both widths',async()=>{
   for(const width of [390,1440]){

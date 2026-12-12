@@ -134,3 +134,17 @@
 .home-page .agency-kicker{color:#9edaff!important}.home-page .agency-link,.home-page .discovery-text-link,.home-page .discovery-links a{color:#cae8ff}
 .home-page .discovery-panel p,.home-page .agency-section p{color:var(--home-muted)}
 @media(max-width:767px){.home-page .studio-section-heading{gap:12px}.home-page .studio-featured-copy{padding:17px}.home-page .studio-featured-grid{gap:16px}}
+
+/* Mobile art direction: complete the reveal before the panel leaves the visible area.
+   An actual interior photograph then carries the visual story into the readable content. */
+.home-machine-grid{--machine-logo-brightness:.99;--machine-hardware-opacity:.31;--machine-halo-opacity:.39;--machine-trace-opacity:.38}
+[data-machine-active=false]{--machine-logo-brightness:1.12;--machine-hardware-opacity:.43;--machine-halo-opacity:.6;--machine-trace-opacity:.65;--machine-trace-offset:0}
+.machine-mobile-showroom{display:none;margin:0}
+@media(max-width:899px){
+ .machine-mobile-showroom{display:block;margin:1.1rem 0 1.25rem;border:1px solid #42536a;background:#111b29;border-radius:4px;overflow:hidden}
+ .machine-mobile-showroom img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover}
+ .machine-mobile-showroom figcaption{font-size:.75rem;line-height:1.5;color:#c3cedd;padding:.6rem .75rem}
+ .machine-visit-details{border-top:1px solid #34455a;padding-top:.9rem}
+ .machine-visit-details .machine-storefront{object-position:center 40%}
+}
+@media(prefers-reduced-motion:reduce){.machine-logo-assembly,.machine-hardware-photo,.machine-portal-photo{transform:none!important}}

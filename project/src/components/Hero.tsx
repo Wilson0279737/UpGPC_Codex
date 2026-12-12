@@ -87,8 +87,8 @@ export default function Hero(){
     let last=-1;
     root.dataset.machineActive='true';
     const measure=()=>{
-      anchor=media.matches?Number.parseFloat(getComputedStyle(stage).top)||112:(window.innerWidth<768?86:108);
-      travel=media.matches?Math.max(1,root.offsetHeight-stage.offsetHeight):Math.max(150,stage.offsetHeight*.82);
+      anchor=media.matches?Number.parseFloat(getComputedStyle(stage).top)||112:Number.parseFloat(getComputedStyle(root.parentElement!).paddingTop)||92;
+      travel=media.matches?Math.max(1,root.offsetHeight-stage.offsetHeight):Math.max(72, Math.min(170, stage.offsetHeight*.44));
       root.dataset.machineTravel=String(travel);
       root.dataset.machineAnchor=String(anchor);
       last=-1;
@@ -151,6 +151,7 @@ export default function Hero(){
           <p className="machine-kicker"><span aria-hidden="true"/> FROM THE SCREEN TO THE STORE</p>
           <h2 id="machine-visit-title">Real hardware.<br/>Real people.</h2>
           <p>Try a gaming PC in our Swartz Creek showroom, ask questions about the parts, and find out what fits the games you play.</p>
+          <figure className="machine-mobile-showroom"><ResponsiveImage src="/optimized/storefront-interior.jpg" alt="Gaming PCs and workstations inside the Swartz Creek showroom" sizes="(min-width: 768px) 660px, calc(100vw - 32px)" loading="lazy" decoding="async"/><figcaption>Inside the Upgrade Gaming PCs showroom.</figcaption></figure>
           <div className="machine-visit-details">
             <ResponsiveImage src="/optimized/hero-storefront-dusk.jpg" alt="The illuminated Upgrade Gaming PCs storefront on Miller Road" sizes="(min-width: 900px) 160px, 100vw" className="machine-storefront" loading="lazy" decoding="async"/>
             <div><a className="machine-address" href={siteConfig.googleMapsUrl} target="_blank" rel="noopener noreferrer"><MapPin size={16} aria-hidden="true"/>{siteConfig.address}</a><p>{siteConfig.hoursSummary}</p><p>{siteConfig.hoursNote}</p><Link className="machine-visit-link" to="/visit">Hours & directions <ArrowRight size={16} aria-hidden="true"/></Link></div>
