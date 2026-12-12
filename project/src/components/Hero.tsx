@@ -106,7 +106,7 @@ export default function Hero(){
         progress:p, 'logo-opacity':s.logoOpacity, 'logo-scale':s.logoScale, 'logo-brightness':s.logoBrightness,
         'hardware-opacity':s.hardwareOpacity, 'hardware-scale':s.hardwareScale, 'halo-opacity':s.haloOpacity,
         'trace-offset':s.traceOffset, 'trace-opacity':s.traceOpacity, 'sweep-x':s.sweepX+'%', 'sweep-opacity':s.sweepOpacity,
-        'portal-x':s.portalX+'%', 'portal-y':s.portalY+'%', 'shop-opacity':s.shopOpacity, 'shop-scale':s.shopScale,
+        'portal-x':s.portalX+'%', 'portal-y':s.portalY+'%', 'shop-opacity':s.shopOpacity, 'shop-scale':s.shopScale, 'caption-opacity':s.captionOpacity,
       };
       for(const [key,value] of Object.entries(values)) root.style.setProperty('--machine-'+key,typeof value==='number'?value.toFixed(4):value);
     };

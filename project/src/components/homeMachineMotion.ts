@@ -30,6 +30,7 @@ export function sampleMachine(value: number) {
     portalX: 48 * (1 - portal),
     portalY: 43 * (1 - portal),
     shopOpacity: smooth(p, .56, .69),
+    captionOpacity: smooth(p, .94, .99),
     shopScale: 1.12 - .12 * portal,
   };
 }

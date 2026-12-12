@@ -148,3 +148,6 @@
  .machine-visit-details .machine-storefront{object-position:center 40%}
 }
 @media(prefers-reduced-motion:reduce){.machine-logo-assembly,.machine-hardware-photo,.machine-portal-photo{transform:none!important}}
+
+/* Caption waits until the aperture is completely open: no clipped words. */
+.machine-portal-caption{opacity:var(--machine-caption-opacity,0)}
