@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import ComparisonTray from './ComparisonTray';
+import { comparisonProducts, toggleComparison, MAX_COMPARE } from '../lib/compare.mjs';
 import { ArrowUpRight, Monitor, Search, SearchX, X } from 'lucide-react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { inventory, formatPcPrice, type ListedProduct } from '../config/inventory';
@@ -12,6 +15,9 @@ const budgetOptions = ['all', '500', '1000', '1500', '2500'];
 
 export default function ProductInventory() {
   const [params] = useSearchParams();
+  const [comparison,setComparison]=useState<string[]>([]);
+  const compared=comparisonProducts(inventory,comparison);
+  const toggle=(id:string)=>setComparison(ids=>toggleComparison(ids,id,inventory.map(pc=>pc.id)));
   const location = useLocation();
   const navigate = useNavigate();
   const query = params.get('q') || '';
@@ -63,8 +69,10 @@ export default function ProductInventory() {
           <div className="inventory-result"><p role="status" aria-live="polite">{products.length} {products.length === 1 ? 'PC' : 'PCs'} {filtered ? 'matched' : 'to explore'}</p>{filtered && <button type="button" onClick={resetFilters}>Reset filters</button>}</div>
         </div>
         {(query || availability !== 'all' || budget !== 'all') && <div className="active-filters" aria-label="Applied filters">{query && <button type="button" onClick={() => updateFilter('q', '', '')} aria-label={'Remove search: ' + query}>“{query}”<X size={14} aria-hidden="true" /></button>}{availability !== 'all' && <button type="button" onClick={() => updateFilter('stock', 'all')} aria-label="Remove availability filter">{availability}<X size={14} aria-hidden="true" /></button>}{budget !== 'all' && <button type="button" onClick={() => updateFilter('budget', 'all')} aria-label="Remove budget filter">Up to {formatPcPrice(Number(budget))}<X size={14} aria-hidden="true" /></button>}</div>}
+        <div className="agency-stock-nav"><p className="agency-small">Select current PCs to compare their listed specifications.</p><a className="agency-link" href="#pc-compare">Compare PCs ({compared.length}/{MAX_COMPARE}) ↓</a></div>
         {products.length === 0 ? <div className="inventory-empty"><SearchX size={32} aria-hidden="true" /><h3>No PCs match these filters.</h3><p>Try a different specification or budget, or call us for help finding a system.</p><button type="button" className="pc-action pc-action--primary" onClick={resetFilters}>Show all current PCs</button></div>
-          : <div className={'pc-grid ' + (products.length > 2 ? 'pc-grid--many' : '')}>{products.map(product => <ProductCard key={product.id} product={product} onDetails={openDetails} />)}</div>}
+          : <div className={'pc-grid ' + (products.length > 2 ? 'pc-grid--many' : '')}>{products.map(product => <ProductCard key={product.id} product={product} onDetails={openDetails} onCompare={()=>toggle(product.id)} compared={comparison.includes(product.id)} compareDisabled={compared.length>=MAX_COMPARE&&!comparison.includes(product.id)} />)}</div>}
+        <ComparisonTray products={compared} remove={toggle} clear={()=>setComparison([])} />
         <p className="inventory-footnote">Need something different? <a href={siteConfig.phoneHref}>Talk through your budget with the shop<ArrowUpRight size={14} aria-hidden="true" /></a></p>
       </>}
     </div>
