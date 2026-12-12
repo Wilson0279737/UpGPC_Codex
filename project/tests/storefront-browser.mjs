@@ -35,7 +35,7 @@ async function contextFor(browser,options={}){
  return ctx;
 }
 async function load(page,path,hydrate=true,expected=200){
- const response=await page.goto(origin+path,{waitUntil:'domcontentloaded'});
+ const response=await page.goto(new URL(path,origin).href,{waitUntil:'domcontentloaded'});
  assert.equal(response.status(),expected);
  await page.locator('main h1').first().waitFor({state:'visible'});
  if(hydrate&&await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)===false){
