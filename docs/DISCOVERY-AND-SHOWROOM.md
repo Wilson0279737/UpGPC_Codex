@@ -26,7 +26,9 @@ The real project is React 18, TypeScript, Vite 6, React Router, and Tailwind und
 
 ## Content sources and owner workflow
 
-The public name, phone, address, email, profile links, regular hours and customer copy are in `src/content/site.json`; service pages are in `services.json`; inventory remains one JSON file per PC. The CMS adds condition, actual system brand, and actual modification date without changing existing product facts or stock status. Two PCs were marked available and 124 sold in the source, last Marketplace-checked November 15, 2026. These are the site's recorded statuses, not independently confirmed present-day stock.
+The public name, phone, address, email, profile links, regular hours and customer copy are in `src/content/site.json`; service pages are in `services.json`; inventory remains one JSON file per PC. The CMS adds condition, actual system brand, product-specific warranty notes, and actual modification date without changing existing product facts or stock status. Two PCs were marked available and 124 sold in the source, last Marketplace-checked November 15, 2026. These are the site's recorded statuses, not independently confirmed present-day stock.
+
+The existing Flame showroom photograph visibly advertises a 3-month warranty. Only that product receives a factual warranty note, with detailed coverage and exclusions still requiring written confirmation. Adding this content is recorded with a genuine December 11, 2026 modification date; its older Marketplace-check date remains intact. This does not adopt the separately prepared legal draft or invent warranty coverage for other PCs.
 
 Google Maps was inspected directly on December 11: Monday through Saturday 11:00–17:00 Eastern, Sunday closed. Visible tables and schema use the same structured schedule. Holiday notes link to Google Maps. This is not an automatic Google Maps synchronization: change the CMS schedule when regular hours change.
 
@@ -53,9 +55,11 @@ The component diagram is explicitly illustrative. The portrait uses an existing 
 
 ## Verification
 
-`npm run build` includes TypeScript, CMS validation, both Vite builds, static rendering, and the generated-output checks. The initial integrated build produced 140 HTML documents (139 page documents plus 404), including 2 current PC pages, 124 sold pages, four service pages and 14 sitemap URLs. `npm test` passes 38 content and account-session checks, including new condition/date/hours/page-address validation.
+`npm run build` includes TypeScript, CMS validation, both Vite builds, static rendering, and the generated-output checks. The integrated build produces 140 HTML documents (139 page documents plus 404), including 2 current PC pages, 124 sold pages, four service pages and 14 sitemap URLs. `npm test` passes 39 content and account-session checks, including new condition/date/warranty-note/hours/page-address validation. The production configuration was also built with `VITE_CUSTOMER_ACCOUNTS=true` and `CONTEXT=production`.
 
-`scripts/check-built-site.mjs` compares output to real CMS records, parses JSON-LD, checks canonical URLs, prices/specifications, sold/unknown-condition behavior, sitemap inclusion, private restrictions, meaningful HTML, and 404 routing. It also verifies lazy page styles are linked before JavaScript. Hosted HTTP and browser results are recorded in the pull request once the Netlify preview is available.
+`scripts/check-built-site.mjs` compares output to real CMS records, parses JSON-LD, checks canonical URLs, prices/specifications, warranty notes, sold/unknown-condition behavior, sitemap inclusion, private restrictions, meaningful HTML, and 404 routing. It also verifies lazy page styles are linked before JavaScript, rejects Netlify-normalized redirect loops, and ensures the responsive review fixture is omitted from production. Actual hosted results are in [the HTTP audit](AI-DISCOVERY-HTTP-AUDIT.md); visual and customer-flow checks are in [the browser review](BROWSER-REVIEW.md).
+
+The review version is https://deploy-preview-10--website3-2.netlify.app/ and the pull request is https://github.com/Wilson0279737/UpGPC_Codex/pull/10. The preview is deliberately noindex. Production `main` has not been merged or redeployed as part of this task; `AGENTS.md` requires the owner's explicit release instruction first.
 
 A request with an OAI-SearchBot User-Agent is a simulation from the tester's IP. Actual crawler visits require hosting request logs and comparison against OpenAI's published IP ranges. Neither passing tests nor a feed can guarantee indexing, rankings, or recommendations.
 
@@ -65,7 +69,7 @@ The current [OpenAI product upload schema](https://developers.openai.com/commerc
 
 The owner can [claim the business in ChatGPT Business Hub](https://chatgpt.com/business-hub/) and complete the available verification. Match the website and address; continue an existing claim rather than duplicating it. [OpenAI's owner guidance](https://help.openai.com/en/articles/20001635-setting-up-your-business-on-chatgpt) says claiming does not guarantee preferential recommendations. Feed submission is separate from checkout or advertising onboarding.
 
-Search-engine webmaster and hosting crawler logs require the corresponding account access. Submit the production sitemap after release if a verified property is available. No new search/property account, IP policy, paid integration, or analytics service is configured by this source change.
+The connected Google account's Search Console property chooser showed no matching property, so there was no verified property on which to inspect indexing or submit a sitemap. Netlify's public deployment details were readable, but the session was signed out of its private settings and request logs. Submit the production sitemap after release once a verified property is available. No new search/property account, IP policy, paid integration, or analytics service is configured by this source change.
 
 ## Standards consulted
 
