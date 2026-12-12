@@ -16,7 +16,7 @@ export function MotionPreference(){
 const scenes=[
   {title:'Inside the showroom',src:'/optimized/responsive/storefront-interior-1280.webp',alt:'Inside the Upgrade Gaming PCs showroom'},
   {title:'A closer look at a build',src:'/optimized/responsive/home-hero-1280.webp',alt:'RGB-lit gaming PC components photographed at the shop'},
-  {title:'At the storefront',src:'/optimized/storefront-wide.jpg',alt:'Upgrade Gaming PCs storefront in Swartz Creek'}
+  {title:'At the storefront',src:'/optimized/responsive/hero-storefront-dusk-1275.webp',alt:'Upgrade Gaming PCs storefront in Swartz Creek'}
 ];
 export function PhotoCompare(){
   const [value,setValue]=useState(50);

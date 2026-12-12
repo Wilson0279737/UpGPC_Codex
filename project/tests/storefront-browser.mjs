@@ -69,6 +69,45 @@ try{
   for(const path of basicPaths)await check('Responsive '+width+'px '+path,async()=>{await load(page,path);await noOverflow(page);});
   if([320,390,1440].includes(width)){await load(page,'/');await page.screenshot({path:'qa-results/home-'+width+'.png',fullPage:true,animations:'disabled'});}
  }
+ await check('Homepage logo loads, powers on once and settles',async()=>{
+  await page.setViewportSize({width:1440,height:900});
+  await load(page,'/');
+  const logo=page.locator('.home-logo-image');
+  await wait(()=>logo.evaluate(i=>i.complete&&i.naturalWidth>0),'homepage logo loaded');
+  assert.equal(await page.locator('main h1').innerText(),'Play before you pay.');
+  assert.equal(await page.locator('.home-logo-sign').evaluate(el=>getComputedStyle(el).animationName),'upgrade-logo-energize');
+  assert.equal(await page.locator('.home-logo-sign').evaluate(el=>getComputedStyle(el).animationIterationCount),'1');
+  const stage=page.locator('.home-logo-stage');
+  await page.evaluate(()=>{for(const a of document.querySelector('.home-logo-stage').getAnimations({subtree:true})){a.pause();a.currentTime=650;}});
+  await stage.screenshot({path:'qa-results/home-logo-power-on.png'});
+  await page.evaluate(()=>{for(const a of document.querySelector('.home-logo-stage').getAnimations({subtree:true}))a.finish();});
+  await page.screenshot({path:'qa-results/home-logo-desktop.png',animations:'disabled'});
+  await page.setViewportSize({width:390,height:844});
+  await load(page,'/');await noOverflow(page);
+  await wait(()=>page.locator('.home-logo-image').evaluate(i=>i.complete&&i.naturalWidth>0),'mobile logo loaded');
+  await page.screenshot({path:'qa-results/home-logo-mobile.png',animations:'disabled'});
+  await page.getByRole('button',{name:'Pause decorative motion'}).click();
+  await page.locator('[data-agency-motion="off"]').waitFor();
+  assert.equal(await page.locator('.home-logo-sign').evaluate(el=>getComputedStyle(el).animationName),'none');
+  await page.getByRole('button',{name:'Enable decorative motion'}).click();
+  await page.locator('[data-agency-motion="on"]').waitFor();
+ });
+ await check('Visit photographs use upright assets at both widths',async()=>{
+  for(const width of [390,1440]){
+   await page.setViewportSize({width,height:900});await load(page,'/visit');
+   const mainPhoto=page.locator('.discovery-visit-photo');
+   await wait(()=>mainPhoto.evaluate(i=>i.complete&&i.naturalWidth>0),'upright visit photo loaded');
+   assert.match(await mainPhoto.evaluate(i=>i.currentSrc),/hero-storefront-dusk-/);
+   assert.ok(await mainPhoto.evaluate(i=>i.naturalHeight>i.naturalWidth));
+   await page.getByRole('button',{name:'At the storefront'}).click();
+   const scene=page.locator('#infinite-zoom img');await scene.scrollIntoViewIfNeeded();
+   await wait(()=>scene.evaluate(i=>i.complete&&i.naturalWidth>0),'upright scene loaded');
+   assert.match(await scene.evaluate(i=>i.currentSrc),/hero-storefront-dusk-/);
+   assert.ok(await scene.evaluate(i=>i.naturalHeight>i.naturalWidth));
+   await scene.screenshot({path:'qa-results/visit-upright-'+width+'.png'});
+   await noOverflow(page);
+  }
+ });
  await page.setViewportSize({width:390,height:844});
  await check('Touch-size menu and keyboard dismiss',async()=>{await load(page,'/');const menu=page.getByRole('button',{name:'Open navigation'});await menu.click();await page.locator('#mobile-navigation').waitFor({state:'visible'});await page.keyboard.press('Escape');await page.locator('#mobile-navigation').waitFor({state:'hidden'});await menu.click();await page.locator('#mobile-navigation').getByRole('link',{name:'Shop PCs'}).click();await page.waitForURL('**/products');await noOverflow(page);});
  if(catalog.length)await check('Search, filter, comparison, quick view and Back',async()=>{
@@ -106,7 +145,7 @@ try{
  await ctx.close();
  const reduced=await contextFor(chromiumBrowser,{reducedMotion:'reduce',viewport:{width:320,height:740},hasTouch:true,isMobile:true});
  const rp=await reduced.newPage();
- await check('Reduced motion and touch alternatives',async()=>{await load(rp,'/about',false);await rp.getByText('Motion reduced by device').waitFor();assert.equal(await rp.getByRole('button',{name:'Explore this photo in motion'}).count(),0);await load(rp,'/experience',false);await rp.getByRole('button',{name:'Separate the parts'}).click();await rp.locator('.agency-parts-visual.is-expanded').waitFor();await noOverflow(rp);});
+ await check('Reduced motion and touch alternatives',async()=>{await load(rp,'/',false);await rp.getByText('Motion reduced by device').waitFor();assert.equal(await rp.locator('.home-logo-sign').evaluate(el=>getComputedStyle(el).animationName),'none');await load(rp,'/about',false);await rp.getByText('Motion reduced by device').waitFor();assert.equal(await rp.getByRole('button',{name:'Explore this photo in motion'}).count(),0);await load(rp,'/experience',false);await rp.getByRole('button',{name:'Separate the parts'}).click();await rp.locator('.agency-parts-visual.is-expanded').waitFor();await noOverflow(rp);});
  await reduced.close();
  const nojs=await contextFor(chromiumBrowser,{javaScriptEnabled:false});const np=await nojs.newPage();
  for(const path of ['/','/products','/experience','/services/repairs'])await check('Readable without JS '+path,async()=>{await load(np,path,false);assert.ok((await np.locator('main').innerText()).length>100);});

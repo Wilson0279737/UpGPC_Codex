@@ -2,7 +2,7 @@ import ResponsiveImage from './ui/ResponsiveImage';
 import { siteConfig, siteContent } from '../config/site';
 import { MapPin, ShoppingBag, Wrench } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { MagneticArrow, MagneticText } from './ShopEffects';
+import './home-hero.css';
 import ActionLink from './ui/ActionLink';
 
 type HeroProps = {
@@ -17,29 +17,30 @@ const Hero = ({ compactTop = false, showAddressCard = true }: HeroProps) => {
       className={`relative overflow-hidden pb-14 sm:pb-20 ${compactTop ? 'pt-5 sm:pt-8' : 'pt-24 sm:pt-28'}`}
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="hero-banner agency-hero relative mx-auto min-h-[22rem] w-full max-w-5xl overflow-hidden rounded-[1.4rem] shadow-2xl sm:min-h-80 sm:rounded-[1.75rem] lg:min-h-96">
+        <div className="hero-banner agency-hero home-hero relative mx-auto w-full overflow-hidden">
           <ResponsiveImage
             src={siteContent.home.image}
             sizes="(min-width: 1152px) 1024px, calc(100vw - 32px)"
             alt={siteContent.home.imageAlt}
-            className="absolute inset-0 h-full w-full object-cover object-center"
+            className="home-hero-photo absolute inset-0 h-full w-full object-cover object-center"
             loading="eager"
             fetchPriority="high"
             decoding="async"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/70 to-black/50"></div>
+          <div className="home-hero-shade" aria-hidden="true" />
 
-          <div className="relative flex min-h-[22rem] items-center py-8 sm:min-h-80 lg:min-h-96">
-            <div className="w-full max-w-2xl px-5 sm:px-10 lg:px-16">
-              <p className="agency-kicker">Gaming PCs · repairs · Swartz Creek, MI</p><h1 className="agency-headline text-[2rem] font-bold leading-[1.05] text-white sm:text-4xl lg:text-5xl" aria-label={siteContent.home.title}><MagneticText text={siteContent.home.title}/></h1>
-              <p className="mt-3 max-w-xl text-[0.98rem] leading-relaxed text-gray-200 sm:mt-4 sm:text-xl">
+          <div className="home-hero-grid">
+            <div className="home-hero-copy">
+              <p className="agency-kicker">Gaming PCs · repairs · Swartz Creek, MI</p>
+              <h1 className="home-hero-title">{siteContent.home.title}</h1>
+              <p className="home-hero-description">
                 {siteContent.home.description}
               </p>
 
-              <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+              <div className="home-hero-actions">
                 <ActionLink to="/products" className="w-full sm:w-auto">
                   <ShoppingBag className="h-5 w-5" />
-                  <span>Shop PCs</span><MagneticArrow />
+                  <span>Shop PCs</span>
                 </ActionLink>
                 <ActionLink to="/services" variant="secondary" className="w-full sm:w-auto">
                   <Wrench className="h-5 w-5" />
@@ -47,6 +48,22 @@ const Hero = ({ compactTop = false, showAddressCard = true }: HeroProps) => {
                 </ActionLink>
               </div>
               <div className="agency-hero-links"><Link className="agency-link" to="/experience">Buying your first gaming PC?</Link><Link className="agency-link" to="/visit">Plan an in-store test</Link></div>
+            </div>
+            <div className="home-logo-stage" aria-label="Upgrade Gaming PCs brand">
+              <div className="home-logo-halo" aria-hidden="true" />
+              <svg className="home-logo-circuit" viewBox="0 0 480 300" fill="none" aria-hidden="true">
+                <circle cx="240" cy="150" r="132" className="home-logo-orbit" stroke="currentColor" strokeDasharray="3 9" />
+                <circle cx="240" cy="150" r="106" stroke="currentColor" opacity=".3" />
+                <path d="M12 75H83L112 104H172M12 225H83L112 196H172M468 75H397L368 104H308M468 225H397L368 196H308M240 12V55M240 245V288" className="home-logo-traces" stroke="currentColor" strokeWidth="1.5" />
+                <path d="M16 55V75H36M464 55V75H444M16 245V225H36M464 245V225H444" stroke="currentColor" strokeWidth="2" />
+                <g fill="currentColor"><circle cx="12" cy="75" r="3" /><circle cx="468" cy="75" r="3" /><circle cx="12" cy="225" r="3" /><circle cx="468" cy="225" r="3" /><circle cx="240" cy="12" r="2" /><circle cx="240" cy="288" r="2" /></g>
+              </svg>
+              <div className="home-logo-sign">
+                <div className="home-logo-plate">
+                  <ResponsiveImage src="/ChatGPT Image Jun 9, 2025, 12_57_49 PM.png" alt="Upgrade Gaming PCs LLC" sizes="(min-width: 1024px) 368px, (min-width: 768px) 300px, 82vw" loading="eager" decoding="async" className="home-logo-image" />
+                  <span className="home-logo-sweep" aria-hidden="true" />
+                </div>
+              </div>
             </div>
           </div>
         </div>

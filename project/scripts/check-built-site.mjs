@@ -155,3 +155,6 @@ if(inventory.length) {
 assert.match(pages.get('/').body,/data-agency-motion="off"/,'Static HTML starts in a nonanimated state.');
 assert.doesNotMatch(pages.get('/').body,/>Explore<\/a>/,'No centralized effects menu.');
 console.log('Contextual effects, buyer guide, inquiry and comparison HTML verified.');
+
+assert.match(pages.get('/').body,/class="home-logo-image"/,'The original logo appears in static homepage HTML.');
+assert.match(pages.get('/visit').body,/hero-storefront-dusk-/,'The visit photo uses an upright responsive asset.');
