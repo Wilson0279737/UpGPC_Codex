@@ -69,28 +69,55 @@ try{
   for(const path of basicPaths)await check('Responsive '+width+'px '+path,async()=>{await load(page,path);await noOverflow(page);});
   if([320,390,1440].includes(width)){await load(page,'/');await page.screenshot({path:'qa-results/home-'+width+'.png',fullPage:true,animations:'disabled'});}
  }
- await check('Homepage logo loads, powers on once and settles',async()=>{
+ await check('Scroll-driven homepage: standby, ignition, power, showroom, inventory and reverse',async()=>{
   await page.setViewportSize({width:1440,height:900});
   await load(page,'/');
-  const logo=page.locator('.home-logo-image');
-  await wait(()=>logo.evaluate(i=>i.complete&&i.naturalWidth>0),'homepage logo loaded');
+  const root=page.locator('.home-machine-grid'),stage=page.locator('.home-machine-stage'),logo=page.locator('.home-logo-image');
+  await root.locator('.home-logo-image').waitFor();
+  await wait(()=>root.evaluate(el=>el.dataset.machineActive==='true'&&Number(el.dataset.machineTravel)>100),'scroll choreography active');
+  await wait(()=>logo.evaluate(i=>i.complete&&i.naturalWidth>0),'actual logo loaded');
   assert.equal(await page.locator('main h1').innerText(),'Play before you pay.');
-  assert.equal(await page.locator('.home-logo-sign').evaluate(el=>getComputedStyle(el).animationName),'upgrade-logo-energize');
-  assert.equal(await page.locator('.home-logo-sign').evaluate(el=>getComputedStyle(el).animationIterationCount),'1');
-  const stage=page.locator('.home-logo-stage');
-  await page.evaluate(()=>{for(const a of document.querySelector('.home-logo-stage').getAnimations({subtree:true})){a.pause();a.currentTime=650;}});
-  await stage.screenshot({path:'qa-results/home-logo-power-on.png'});
-  await page.evaluate(()=>{for(const a of document.querySelector('.home-logo-stage').getAnimations({subtree:true}))a.finish();});
-  await page.screenshot({path:'qa-results/home-logo-desktop.png',animations:'disabled'});
-  await page.setViewportSize({width:390,height:844});
-  await load(page,'/');await noOverflow(page);
-  await wait(()=>page.locator('.home-logo-image').evaluate(i=>i.complete&&i.naturalWidth>0),'mobile logo loaded');
-  await page.screenshot({path:'qa-results/home-logo-mobile.png',animations:'disabled'});
+  await page.evaluate(()=>scrollTo(0,0));
+  const read=()=>root.evaluate(el=>({p:Number(el.dataset.machineProgress),scene:el.dataset.machineScene,logo:getComputedStyle(el).getPropertyValue('--machine-logo-opacity').trim(),portal:getComputedStyle(el).getPropertyValue('--machine-shop-opacity').trim()}));
+  const go=async(p)=>{
+   await root.evaluate((el,p)=>{const start=el.getBoundingClientRect().top+window.scrollY-Number(el.dataset.machineAnchor);window.scrollTo(0,Math.max(0,start+Number(el.dataset.machineTravel)*p));},p);
+   await wait(async()=>Math.abs((await read()).p-p)<.025,'scroll progress '+p);
+   return read();
+  };
+  await go(0);assert.equal((await read()).scene,'standby');
+  await page.screenshot({path:'qa-results/machine-01-standby-desktop.png',animations:'disabled'});
+  const first=await go(.19);assert.equal(first.scene,'ignition');
+  await page.screenshot({path:'qa-results/machine-02-ignition-desktop.png',animations:'disabled'});
+  const full=await go(.50);assert.equal(full.scene,'power');assert.equal(full.logo,'1.0000');
+  assert.ok(Math.abs(await stage.evaluate(el=>el.getBoundingClientRect().top)-112)<3,'decorative panel sticks without intercepting scroll');
+  await page.screenshot({path:'qa-results/machine-03-full-power-desktop.png',animations:'disabled'});
+  const open=await go(.76);assert.equal(open.scene,'showroom');assert.ok(Number(open.portal)>.7);
+  await page.screenshot({path:'qa-results/machine-04-showroom-desktop.png',animations:'disabled'});
+  const end=await go(1);assert.equal(end.scene,'inventory');assert.equal(end.logo,'0.0000');
+  await page.screenshot({path:'qa-results/machine-05-inventory-transition.png',animations:'disabled'});
+  await page.locator('#on-the-floor').scrollIntoViewIfNeeded();
+  await page.locator('#floor-title').waitFor({state:'visible'});
+  await page.screenshot({path:'qa-results/machine-06-current-inventory.png',animations:'disabled'});
+  await go(.19);const back=await read();assert.equal(back.scene,'ignition');assert.ok(Math.abs(back.p-first.p)<.01);
+  await go(0);assert.equal((await read()).scene,'standby');
+  await go(.83);await go(.1);await go(.65);
+  await page.setViewportSize({width:1024,height:768});await noOverflow(page);await go(.45);assert.equal((await read()).scene,'power');
+  await page.reload({waitUntil:'domcontentloaded'});await wait(()=>root.evaluate(el=>el.dataset.machineActive==='true'),'reload initialization');
+  const sync=await root.evaluate(el=>{const expected=Math.max(0,Math.min(1,(Number(el.dataset.machineAnchor)-el.getBoundingClientRect().top)/Number(el.dataset.machineTravel)));return Math.abs(Number(el.dataset.machineProgress)-expected);});assert.ok(sync<.04);
+  await page.setViewportSize({width:390,height:844});await load(page,'/');await noOverflow(page);await go(0);
+  await page.screenshot({path:'qa-results/machine-01-standby-mobile.png',animations:'disabled'});
+  await go(.45);assert.equal((await read()).scene,'power');
+  await page.screenshot({path:'qa-results/machine-03-full-power-mobile.png',animations:'disabled'});
+  await page.locator('#home-showroom').scrollIntoViewIfNeeded();
+  await page.screenshot({path:'qa-results/machine-04-showroom-mobile.png',animations:'disabled'});
   await page.getByRole('button',{name:'Pause decorative motion'}).click();
-  await page.locator('[data-agency-motion="off"]').waitFor();
-  assert.equal(await page.locator('.home-logo-sign').evaluate(el=>getComputedStyle(el).animationName),'none');
+  await wait(()=>root.evaluate(el=>el.dataset.machineActive==='false'),'paused choreography');
+  assert.equal(await root.evaluate(el=>el.dataset.machineProgress),'0');
   await page.getByRole('button',{name:'Enable decorative motion'}).click();
-  await page.locator('[data-agency-motion="on"]').waitFor();
+  await wait(()=>root.evaluate(el=>el.dataset.machineActive==='true'),'resume choreography');
+  await page.evaluate(()=>scrollTo(0,0));await noOverflow(page);
+  assert.equal(await page.locator('.machine-primary').getAttribute('href'),'/products');
+  assert.equal(await page.locator('.machine-secondary').getAttribute('href'),'/services');
  });
  await check('Visit photographs use upright assets at both widths',async()=>{
   for(const width of [390,1440]){
@@ -145,7 +172,7 @@ try{
  await ctx.close();
  const reduced=await contextFor(chromiumBrowser,{reducedMotion:'reduce',viewport:{width:320,height:740},hasTouch:true,isMobile:true});
  const rp=await reduced.newPage();
- await check('Reduced motion and touch alternatives',async()=>{await load(rp,'/',false);await rp.getByText('Motion reduced by device').waitFor();assert.equal(await rp.locator('.home-logo-sign').evaluate(el=>getComputedStyle(el).animationName),'none');await load(rp,'/about',false);await rp.getByText('Motion reduced by device').waitFor();assert.equal(await rp.getByRole('button',{name:'Explore this photo in motion'}).count(),0);await load(rp,'/experience',false);await rp.getByRole('button',{name:'Separate the parts'}).click();await rp.locator('.agency-parts-visual.is-expanded').waitFor();await noOverflow(rp);});
+ await check('Reduced motion and touch alternatives',async()=>{await load(rp,'/',false);await rp.getByText('Motion reduced by device').waitFor();assert.equal(await rp.locator('.home-machine-grid').getAttribute('data-machine-active'),'false');assert.equal(await rp.locator('.home-logo-sign').evaluate(el=>getComputedStyle(el).animationName),'none');await rp.evaluate(()=>scrollTo(0,180));assert.equal(await rp.locator('.home-machine-grid').getAttribute('data-machine-progress'),'0');await load(rp,'/about',false);await rp.getByText('Motion reduced by device').waitFor();assert.equal(await rp.getByRole('button',{name:'Explore this photo in motion'}).count(),0);await load(rp,'/experience',false);await rp.getByRole('button',{name:'Separate the parts'}).click();await rp.locator('.agency-parts-visual.is-expanded').waitFor();await noOverflow(rp);});
  await reduced.close();
  const nojs=await contextFor(chromiumBrowser,{javaScriptEnabled:false});const np=await nojs.newPage();
  for(const path of ['/','/products','/experience','/services/repairs'])await check('Readable without JS '+path,async()=>{await load(np,path,false);assert.ok((await np.locator('main').innerText()).length>100);});

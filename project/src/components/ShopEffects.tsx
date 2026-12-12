@@ -7,6 +7,7 @@ export function ShopMotionProvider({children}:{children:ReactNode}) {
   const motion=useExperienceMotion();
   return <MotionContext.Provider value={motion}><div data-agency-motion={motion.enabled?'on':'off'}>{children}</div></MotionContext.Provider>;
 }
+export function useShopMotion(){ return useContext(MotionContext); }
 export function MotionPreference(){
   const motion=useContext(MotionContext);
   if(!motion || !motion.ready) return <span className="agency-motion-setting">Motion: optional</span>;

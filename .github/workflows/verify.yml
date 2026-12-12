@@ -37,6 +37,8 @@ jobs:
         run: npm run test:auth
       - name: Check product comparisons
         run: npm run test:compare
+      - name: Check scroll choreography
+        run: npm run test:motion
       - name: Report dependency advisories (runtime and development)
         run: node scripts/report-audit.mjs
       - name: Install isolated browser QA dependencies
