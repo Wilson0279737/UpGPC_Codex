@@ -369,6 +369,7 @@ export default function Rig({ hero = false }: { hero?: boolean }) {
                   }}
                 >
                   {part === id ? <X size={17} /> : <Plus size={17} />}
+                  <span className="point-name">{item.name}</span>
                 </button>
               );
             })}

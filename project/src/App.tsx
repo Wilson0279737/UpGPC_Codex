@@ -1,5 +1,6 @@
-import { Route, Routes } from 'react-router-dom';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import { lazy, Suspense, type ComponentType } from 'react';
+import { LogoPulse } from './components/Brand';
 import Layout from './components/Layout';
 import { RouteBrandLoading, RouteLoadBoundary } from './components/RouteBrandLoading';
 import AboutPage from './pages/AboutPage';
@@ -18,6 +19,8 @@ const LazyGuide = lazy(() => import('./pages/ExperiencePage'));
 
 function App({ guide: ExperiencePage = LazyGuide }: { guide?: ComponentType }) {
   return (
+    <>
+    {useLocation().pathname === '/' && <LogoPulse scope="welcome" />}
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
@@ -34,6 +37,7 @@ function App({ guide: ExperiencePage = LazyGuide }: { guide?: ComponentType }) {
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
+    </>
   );
 }
 

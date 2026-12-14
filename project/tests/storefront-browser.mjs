@@ -138,7 +138,7 @@ async function loadedLinks(page, path) {
   ids.set(path, new Set(data.ids));
 }
 async function keyboardMenu(page) {
-  const menu = button(page, 'Open navigation');
+  const menu = button(page, 'Open navigation menu');
   const sheet = page.locator('#mobile-navigation');
   const bounds = await menu.boundingBox();
   assert.ok(bounds.width >= 44 && bounds.height >= 44);
@@ -174,7 +174,7 @@ async function hero(page, touch = false) {
 async function timing(page, path, label) {
   await load(page, path);
   await page.waitForLoadState('load');
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(path === '/' ? 1600 : 600);
   const metrics = await page.evaluate(() => ({
     ...window.__qaMetrics, navigationMs: Math.round(performance.getEntriesByType('navigation')[0].duration),
   }));
@@ -187,6 +187,25 @@ try {
   browser = await chromium.launch({ headless: true });
   const ctx = await contextFor(browser);
   const page = await ctx.newPage();
+  await check('Original logo animation runs once and yields to navigation', async () => {
+    const p = await ctx.newPage();
+    await p.addInitScript(() => {
+      window.logoAnimations = [];
+      document.addEventListener('animationstart', event => window.logoAnimations.push(event.animationName));
+    });
+    await load(p, '/');
+    await p.waitForFunction(() => window.logoAnimations.includes('curtain'));
+    await p.waitForFunction(() => !document.documentElement.hasAttribute('data-ignite'));
+    for (const effect of ['rotor', 'expand-type', 'cartridge']) {
+      assert.ok(await p.evaluate(name => window.logoAnimations.includes(name), effect));
+    }
+    await p.locator('.hero-shop').click();
+    await p.waitForURL('**/products');
+    await p.goBack();
+    await p.locator('.hero-shop').waitFor();
+    assert.equal(await p.locator('html[data-ignite]').count(), 0);
+    await p.close();
+  });
   for (const path of paths) await check('HTTP, heading and links ' + path, async () => {
     await load(page, path);
     assert.equal(await page.locator('main h1').count(), 1);
@@ -315,8 +334,12 @@ try {
         await new Promise(resolve => setTimeout(resolve, 1200));
         return route.continue();
       });
-      const link = p.locator('main a[href="/experience"]').first();
-      await link.click();
+      // The guide is a legacy link. Exercise SPA navigation without promoting education in the store.
+      const openGuide = () => p.evaluate(() => {
+        history.pushState({ idx: 1 }, '', '/experience');
+        dispatchEvent(new PopStateEvent('popstate'));
+      });
+      await openGuide();
       if (fail) {
         await p.getByRole('heading', { name: 'This page couldn’t open.' }).waitFor();
         await button(p, 'Reload page').waitFor();
@@ -327,7 +350,7 @@ try {
         await shot(p, 'guide-loading');
         await p.locator('#exploded-view').waitFor();
         await p.goBack();
-        await link.click();
+        await openGuide();
         await p.locator('#exploded-view').waitFor();
       }
       assert.equal(await p.locator('#brand-intro,.route-brand-loading').count(), 0);
@@ -383,6 +406,37 @@ try {
       assert.equal(await page.locator('.pc-card').count(), catalog.length);
     });
 
+    await check('Estimated prices, live previews, sticky action and clearable history', async () => {
+      await load(page, '/products');
+      const priced = catalog.find(item => typeof item.price === 'number');
+      if (priced) {
+        const cost = await page.locator('#pc-' + priced.id + ' .pc-cost small').textContent();
+        const total = (Math.round(priced.price * 106) / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+        assert.ok(cost.includes(total));
+      }
+      await page.locator('.discovery-quick-view').first().click();
+      const dialog = page.getByRole('dialog');
+      await dialog.waitFor();
+      if (catalog.length > 1) {
+        const name = await dialog.getByRole('heading').first().textContent();
+        await button(dialog, 'Next').click();
+        assert.notEqual(await dialog.getByRole('heading').first().textContent(), name);
+      }
+      await button(dialog, 'Close PC details').click();
+      await page.locator('.recent-links a').first().click();
+      const bar = page.locator('.product-call-bar');
+      await bar.waitFor();
+      assert.ok(await bar.evaluate(el => getComputedStyle(el).position === 'sticky' && el.getBoundingClientRect().bottom <= innerHeight + 1));
+      await page.evaluate(() => window.scrollBy(0, 135));
+      assert.ok(await bar.evaluate(el => el.getBoundingClientRect().bottom <= innerHeight + 1));
+      await page.goBack();
+      await button(page, 'Clear history').click();
+      await page.locator('.recent-pcs').waitFor({state: 'detached'});
+      await page.reload();
+      await page.locator('.inventory-toolbar').waitFor();
+      assert.equal(await page.locator('.recent-pcs').count(), 0);
+    });
+
     await check('Comparison and quick view survive filters, direct link and Back', async () => {
       await load(page, '/products');
       const count = Math.min(2, catalog.length);
@@ -408,6 +462,7 @@ try {
       await button(page, 'Clear comparison').click();
       await countSelected(page, 0);
       await load(page, '/products?budget=500');
+      if (!await page.locator('#inventory-filters').isVisible()) await page.locator('.inventory-filter-toggle').click();
       assert.equal(await page.getByRole('combobox', { name: 'Budget' }).inputValue(), '500');
       assert.equal(await page.locator('.pc-card').count(), catalog.filter(p => typeof p.price === 'number' && p.price <= 500).length);
       await load(page, selected);
@@ -495,7 +550,43 @@ try {
     await map.waitFor({ state: 'detached' });
     await page.locator('main a[href="/visit"]').first().click();
     await page.waitForURL('**/visit');
-    assert.equal(await page.getByRole('link', { name: 'Get directions' }).getAttribute('href'), business.googleMapsUrl);
+    assert.equal(await page.locator('.visit-hours a').getAttribute('href'), business.googleMapsUrl);
+    const form = page.locator('.shop-route');
+    const route = () => form.evaluate(el => Object.fromEntries(new FormData(el)));
+    assert.equal(await form.getAttribute('action'), 'https://www.google.com/maps/dir/');
+    await button(page, 'Get directions').waitFor();
+    const destination = business.streetAddress + ', ' + business.city + ', ' + business.state + ' ' + business.postalCode;
+    assert.deepEqual(await route(), { api: '1', destination });
+    await form.locator('summary').click();
+    const address = form.getByRole('combobox');
+    await address.fill('8048 mill');
+    const first = form.getByRole('option').first();
+    await first.waitFor();
+    assert.match(await first.textContent(), /^8048 Miller Rd, MI 48473$/);
+    await address.press('ArrowDown');
+    await address.press('Enter');
+    assert.equal((await route()).origin, '8048 Miller Rd, MI 48473');
+    await address.fill('Lansing, MI');
+    assert.equal((await route()).origin, 'Lansing, MI');
+    await form.locator('summary').click();
+    assert.deepEqual(await route(), { api: '1', destination });
+  });
+  await check('Smart service selection, inline errors, live preview and draft retention', async () => {
+    await load(page, '/services?service=upgrades#repair-inquiry');
+    assert.ok(await page.getByRole('radio', { name: 'Upgrade' }).isChecked());
+    const details = page.locator('#repair-details');
+    await details.focus();
+    await details.blur();
+    await page.locator('#repair-error').waitFor();
+    assert.equal(await details.getAttribute('aria-invalid'), 'true');
+    await details.fill('Add more storage');
+    assert.equal(await details.getAttribute('aria-invalid'), 'false');
+    await page.locator('.desk-preview summary').click();
+    assert.match(await page.locator('.desk-preview pre').innerText(), /Add more storage/);
+    await page.locator('.desk-picker label').first().click();
+    assert.equal(await details.inputValue(), '');
+    await page.locator('.desk-picker label').nth(1).click();
+    assert.equal(await details.inputValue(), 'Add more storage');
   });
   await check('Service ripple starts and stops', async () => {
     await load(page, '/services');
@@ -606,10 +697,21 @@ try {
     await p.locator('.rig-plane[data-open=false]').waitFor();
     await p.close();
   });
+  await check('Touch address autocomplete and manual fallback', async () => {
+    const p = await touch.newPage();
+    await load(p, '/visit');
+    await p.locator('.shop-route summary').tap();
+    const address = p.locator('#origin');
+    await address.fill('8048 mill');
+    await p.getByRole('option').first().tap();
+    assert.equal(await address.inputValue(), '8048 Miller Rd, MI 48473');
+    await noOverflow(p);
+    await p.close();
+  });
   await check('Touch exploded view and menu selection', async () => {
     const p = await touch.newPage();
     await hero(p, true);
-    await button(p, 'Open navigation').tap();
+    await button(p, 'Open navigation menu').tap();
     const sheet = p.locator('#mobile-navigation');
     await button(sheet, 'Shop PCs menu').tap();
     await sheet.getByRole('link', { name: 'Everyday PCs' }).tap();
@@ -624,7 +726,7 @@ try {
     await load(p, '/');
     await p.locator('.rig-stage').waitFor();
     await p.evaluate(() => scrollTo(0, 180));
-    assert.equal(await p.locator('#brand-intro,[data-agency-motion=on]').count(), 0);
+    assert.equal(await p.locator('html[data-ignite],[data-agency-motion=on]').count(), 0);
     assert.ok(await p.locator('.rig-stage').evaluate(el => el.getAnimations({ subtree: true }).length === 0));
     assert.equal(await p.locator('.rig-piece').count(), 0);
     await button(p, 'Explode PC').tap();

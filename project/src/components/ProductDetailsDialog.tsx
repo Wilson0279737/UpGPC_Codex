@@ -1,11 +1,20 @@
 import { useEffect, useId, useRef } from 'react';
-import { Archive, ArrowUpRight, Check, Clock3, Mail, Maximize2, Monitor, Phone, X } from 'lucide-react';
+import { Archive, ArrowUpRight, Check, ChevronLeft, ChevronRight, Clock3, Mail, Maximize2, Monitor, Phone, X } from 'lucide-react';
 import { formatPcPrice, productPath, type ListedProduct } from '../config/inventory';
 import { Link } from 'react-router-dom';
 import { siteConfig } from '../config/site';
 import ProductSpecs from './ProductSpecs';
+import Price from './Price';
+import { useRecordView } from './recent';
 
-export default function ProductDetailsDialog({ product, onClose }: { product: ListedProduct; onClose: () => void }) {
+type DialogProps = {
+  product: ListedProduct;
+  onClose: () => void;
+  navigation?: { currentIndex: number; count: number; preview: (step: number) => void };
+};
+
+export default function ProductDetailsDialog({ product, onClose, navigation }: DialogProps) {
+  useRecordView(product);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
@@ -24,6 +33,10 @@ export default function ProductDetailsDialog({ product, onClose }: { product: Li
       if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
     };
   }, []);
+  useEffect(() => {
+    // Return to the image after paging through previews in a short viewport.
+    dialogRef.current?.scrollTo(0, 0);
+  }, [product.id]);
   const outsideDialog = (x: number, y: number) => {
     const bounds = dialogRef.current?.getBoundingClientRect();
     return Boolean(bounds && (x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom));
@@ -33,6 +46,12 @@ export default function ProductDetailsDialog({ product, onClose }: { product: Li
   const StatusIcon = sold ? Archive : reserved ? Clock3 : Check;
   const questionUrl = siteConfig.emailHref + '?subject=' + encodeURIComponent(sold || reserved ? 'Looking for a PC similar to ' + product.title : 'Question about ' + product.title);
   return <dialog ref={dialogRef} tabIndex={-1} className={'pc-dialog ' + (sold ? 'pc-dialog--sold' : '')} aria-labelledby={titleId} onCancel={event => { event.preventDefault(); onClose(); }} onKeyDown={event => {
+    if (navigation && !event.altKey && !event.ctrlKey && !event.metaKey &&
+        (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+      event.preventDefault();
+      navigation.preview(event.key === 'ArrowLeft' ? -1 : 1);
+      return;
+    }
     if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return;
     // Recompute for the current content rather than assuming fixed first/last actions.
     const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, summary, [tabindex], [contenteditable="true"]'))
@@ -50,21 +69,28 @@ export default function ProductDetailsDialog({ product, onClose }: { product: Li
     if (event.target === event.currentTarget && pointerStartedOutside.current && outsideDialog(event.clientX, event.clientY)) onClose();
     pointerStartedOutside.current = false;
   }}>
-    <button ref={closeRef} type="button" className="pc-dialog-close" aria-label="Close PC details" onClick={onClose}><X size={21} aria-hidden="true" /></button>
+    <div className="pc-preview-controls">
+      {navigation && <div role="group" aria-label="Preview matching PCs">
+        <button type="button" onClick={() => navigation.preview(-1)}><ChevronLeft size={16} aria-hidden="true" />Previous</button>
+        <span>{navigation.currentIndex + 1} / {navigation.count}</span>
+        <button type="button" onClick={() => navigation.preview(1)}>Next<ChevronRight size={16} aria-hidden="true" /></button>
+      </div>}
+      <button ref={closeRef} type="button" className="pc-dialog-close" aria-label="Close PC details" onClick={onClose}><X size={17} aria-hidden="true" />Close</button>
+    </div>
     <div className="pc-detail-layout">
-      <div className="pc-detail-photo">{product.image ? <a className="pc-full-photo" href={product.image} target="_blank" rel="noopener noreferrer" aria-label={'Open full-size photograph of ' + product.title + ' (opens in a new tab)'}><img src={product.image} alt={product.imageAlt || product.title} width={sold ? 261 : 720} height={sold ? 261 : 960} /><span className="pc-full-photo-label"><Maximize2 size={15} aria-hidden="true" />Open full-size photograph<ArrowUpRight size={14} aria-hidden="true" /></span></a> : <Monitor size={80} aria-hidden="true" />}<span>{sold ? 'Previously sold · For reference' : 'Actual showroom photograph'}</span></div>
+      <div className="pc-detail-photo">{product.image ? <a className="pc-full-photo" href={product.image} target="_blank" rel="noopener noreferrer" aria-label={'Open full-size photograph of ' + product.title + ' (opens in a new tab)'}><img key={product.id} src={product.image} alt={product.imageAlt || product.title} width={sold ? 261 : 720} height={sold ? 261 : 960} /><span className="pc-full-photo-label"><Maximize2 size={15} aria-hidden="true" />Full photo<ArrowUpRight size={14} aria-hidden="true" /></span></a> : <Monitor size={80} aria-hidden="true" />}</div>
       <div className="pc-detail-copy">
         <span className={'pc-stock ' + (sold ? 'pc-stock--sold' : reserved ? 'pc-stock--reserved' : '')}><StatusIcon size={13} aria-hidden="true" />{sold ? 'Sold' : reserved ? 'Reserved' : 'Available'}</span>
-        <p className="pc-shop-label">Upgrade Gaming PCs · Swartz Creek, MI</p>
-        <h2 id={titleId}>{product.title}</h2>{sold && <span className="pc-historical-label">Last advertised listing price</span>}<p className="pc-detail-price">{sold && typeof product.price !== 'number' ? 'Price not recorded' : formatPcPrice(product.price)}</p>
-        <ProductSpecs product={product} /><p className="pc-detail-description">{product.description}</p>
+
+        <h2 id={titleId} aria-live="polite">{product.title}</h2>{sold && <span className="pc-historical-label">Last advertised listing price</span>}<p className="pc-detail-price">{sold ? typeof product.price !== 'number' ? 'Price not recorded' : formatPcPrice(product.price) : <Price price={product.price} />}</p>
+        <ProductSpecs product={product} />
         <div className="pc-detail-actions">
-          <Link className="pc-action pc-action--outline" to={productPath(product)}>View full PC page</Link>
-          {product.marketplaceUrl && <a className={'pc-action ' + (sold || reserved ? 'pc-action--outline' : 'pc-action--primary')} href={product.marketplaceUrl} target="_blank" rel="noopener noreferrer">{sold ? 'Original Marketplace listing' : 'View on Facebook Marketplace'}<ArrowUpRight size={18} aria-hidden="true" /></a>}
+          <Link className="pc-action pc-action--outline" to={productPath(product)}>Full details</Link>
+          {product.marketplaceUrl && <a className={'pc-action ' + (sold || reserved ? 'pc-action--outline' : 'pc-action--primary')} href={product.marketplaceUrl} target="_blank" rel="noopener noreferrer">{sold ? 'Original Marketplace listing' : 'Open Marketplace'}<ArrowUpRight size={18} aria-hidden="true" /></a>}
           <a className={'pc-action ' + (product.marketplaceUrl && !sold && !reserved ? 'pc-action--outline' : 'pc-action--primary')} href={questionUrl}><Mail size={17} aria-hidden="true" />{sold || reserved ? 'Ask about similar PCs' : 'Ask about this PC'}</a>
           <a className="pc-call" href={siteConfig.phoneHref}><Phone size={15} aria-hidden="true" />{siteConfig.phone}</a>
         </div>
-        {!sold && <p className="pc-detail-note">{reserved ? 'This PC is reserved. Ask us about other options, or call to check whether its status has changed.' : 'Call to confirm availability or arrange an in-store test. Saving a PC does not reserve it.'}</p>}
+
       </div>
     </div>
   </dialog>;

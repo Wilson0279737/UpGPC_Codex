@@ -1,3 +1,4 @@
+import { LogoPulse } from './Brand';
 import { Component, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useShopMotion } from './experience/useExperienceMotion';
@@ -10,9 +11,7 @@ export function RouteBrandLoading({ message }: { message: string }) {
     return () => window.clearTimeout(timer);
   }, []);
   return <div className="route-brand-loading">
-    {show && motion?.enabled && <div className="route-brand-art" aria-hidden="true">
-      <span/>
-    </div>}
+    {show && motion?.enabled && <LogoPulse scope="route"/>}
     <p className="route-brand-status" role="status">{show ? message : <span className="sr-only">{message}</span>}</p>
   </div>;
 }

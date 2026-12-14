@@ -131,7 +131,7 @@ try {
           ]),
         };
       });
-      await p.getByRole('button', { name: 'Open navigation', exact: true }).tap();
+      await p.getByRole('button', { name: /^Open navigation( menu)?$/ }).tap();
       await p.locator('#mobile-navigation').waitFor({ state: 'visible' });
       await p.waitForTimeout(450);
       result.interactions = await p.evaluate(() => window.metrics.interactions);

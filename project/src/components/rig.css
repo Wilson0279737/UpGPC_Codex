@@ -6,7 +6,7 @@
   justify-items:center;
   align-content:center;
   min-width:0;
-  --aura:#7953fc;
+  --aura:#008ee5;
 }
 .rig-view {
   grid-row:1;
@@ -28,8 +28,8 @@
 }
 .rig-view::before {
   inset:-14% -18%;
-  background:radial-gradient(ellipse at 64% 55%,#616affe6,transparent 42%),
-    radial-gradient(ellipse at 45% 46%,#875dffb8,transparent 60%);
+  background:radial-gradient(ellipse at 64% 55%,#1c65d8c9,transparent 42%),
+    radial-gradient(ellipse at 45% 46%,#008ee5aa,transparent 60%);
 }
 .rig-view::after {
   width:75%;height:10%;bottom:3%;left:13%;
@@ -66,11 +66,11 @@
   color:white;
 }
 .rig-points button::before {
-  content:"";position:absolute;inset:8px;border:1px solid #e2dfff;
-  border-radius:50%;background:#151131ec;box-shadow:0 0 0 5px #b7a3ff40,0 0 24px #9078ff;
+  content:"";position:absolute;inset:8px;border:1px solid #ffffff;
+  border-radius:50%;background:#004381;box-shadow:0 0 0 5px #55a5ff70,0 0 24px #006fd1;
 }
-.rig-points button:is([aria-expanded=true],:hover)::before {background:#ede9ff}
-.rig-points button:is([aria-expanded=true],:hover) {color:#0e081d}
+.rig-points button:is([aria-expanded=true],:hover)::before {background:#fdf5e6}
+.rig-points button:is([aria-expanded=true],:hover) {color:#002654}
 .rig-points button svg {position:relative}
 [data-agency-motion=on] .rig-points button::before {animation:point-in .26s .2s var(--ease-spring) backwards}
 @keyframes point-in {from{transform:scale(.3);opacity:0}}
@@ -79,16 +79,16 @@
   min-height:44px;
   display:inline-flex;align-items:center;justify-content:center;gap:10px;
   font-weight:650;font-size:.875rem;letter-spacing:.005em;
-  background:#11101dd9;border:1px solid #ccc3ff61;border-radius:100px;
+  background:#ffffff;border:1px solid #a4c7e3;border-radius:100px;
   padding:0 19px;
   transition:background var(--press-time),border-color var(--press-time);
 }
-.rig-trigger svg {color:#c9b2ff;transition:transform var(--move-time) var(--ease-spring)}
-.rig-trigger:hover,.rig-trigger[aria-expanded=true] {background:#292145;border-color:#c9b2ff}
+.rig-trigger svg {color:#0f60ba;transition:transform var(--move-time) var(--ease-spring)}
+.rig-trigger:hover,.rig-trigger[aria-expanded=true] {background:#d9eeff;border-color:#0f60ba}
 .rig-trigger:active svg {transform:rotate(-24deg) scale(.82)}
-.rig-note {position:absolute;bottom:106%;width:min(100%,370px);background:#141320fa;border:1px solid #65597e;
+.rig-note {position:absolute;bottom:106%;width:min(100%,370px);background:#ffffff;border:1px solid #9dbbd4;
   font-size:.85rem;line-height:1.55;padding:12px 16px;border-radius:12px;pointer-events:none;text-align:left}
-.rig-note strong {color:#cebeff;margin-right:.3em}
+.rig-note strong {color:#105ab3;margin-right:.3em}
 .parts-guide {
   display:grid;
   grid-template-columns:1.05fr 1fr;
@@ -100,7 +100,11 @@
 .parts-guide dl div {padding:14px 0;border-top:1px solid var(--studio-line)}
 .parts-guide dt {font-weight:700;margin-bottom:4px}
 .parts-guide dd,.parts-guide figcaption {color:var(--studio-muted);line-height:1.6}
-.parts-guide figure {min-width:0;overflow:clip;border-radius:18px;border:1px solid var(--studio-line);background:#0c0c13;text-align:center;padding:12px 6% 24px}
+.parts-guide figure {min-width:0;overflow:clip;border-radius:18px;border:1px solid var(--studio-line);background:#eff8ff;text-align:center;padding:12px 6% 24px}
 .parts-guide .rig-stage {max-width:470px;margin:auto}
 .parts-guide figcaption {font-size:.8rem;margin:16px auto 0}
 @media(max-width:760px){.parts-guide {grid-template-columns:1fr;gap:12px}}
+.rig-note,.rig-trigger {box-shadow:0 6px 21px #09539f16}
+.rig-points button .point-name {position:absolute;top:90%;font:700 .7rem/1.2 var(--display);padding:4px 7px;color:#fff;background:#092454;border-radius:5px;white-space:nowrap}
+.rig-points button:last-child .point-name {right:0}
+@media(max-width:760px){.rig-points button .point-name{font-size:.64rem}.rig-points button:nth-child(3) .point-name{top:auto;bottom:90%}}

@@ -15,8 +15,8 @@
   }
 
   body {
-    background: #08090e;
-    color: #ffffff;
+    background: #ffffff;
+    color: #0b2348;
     min-height: 100vh;
     position: relative;
   }
@@ -47,12 +47,12 @@
   }
 
   ::selection {
-    background: rgba(139, 92, 246, 0.3);
-    color: #f8fafc;
+    background: rgba(15, 134, 215, 0.3);
+    color: #0b2348;
   }
 
   :where(a, button, input, select, textarea):focus-visible {
-    outline: 3px solid #c4a5ff;
+    outline: 3px solid #0855ab;
     outline-offset: 4px;
   }
 
@@ -64,7 +64,7 @@
     padding: 12px 20px;
     border-radius: 12px;
     background: #fff;
-    color: #26113f;
+    color: #0b2348;
     font-weight: 700;
     transform: translateY(-160%);
   }

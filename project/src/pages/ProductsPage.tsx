@@ -4,7 +4,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { soldInventory } from '../config/inventory';
 import ProductInventory from '../components/ProductInventory';
-import BuyerGuide from '../components/BuyerGuide';
+import RecentPCs from '../components/RecentPCs';
 const SoldProductInventory = lazy(() => import('../components/SoldProductInventory'));
 import '../components/product-cards.css';
 
@@ -39,10 +39,10 @@ export default function ProductsPage() {
       <p>{siteContent.inventory.description}</p>
     </header>
     <ProductInventory />
-    <div className="studio-container"><BuyerGuide compact /></div>
+    <RecentPCs />
     {soldInventory.length > 0 && <div className="studio-archive-wrap studio-container">
       <details id="sold-pcs" className="studio-archive" open={archiveOpen} onToggle={event => setArchiveOpen(event.currentTarget.open)}>
-        <summary><span><span className="studio-eyebrow">The archive</span><strong>Previously sold PCs</strong><span>Explore {soldInventory.length} sold systems for inspiration. These PCs are no longer available.</span></span><ArrowDown size={22} aria-hidden="true" /></summary>
+        <summary><span><strong>Previously sold PCs</strong><span>{soldInventory.length} past listings</span></span><ArrowDown size={22} aria-hidden="true" /></summary>
         {archiveOpen && <Suspense fallback={<p role="status" className="agency-small">Opening previously sold PCs…</p>}><SoldProductInventory /></Suspense>}
       </details>
     </div>}

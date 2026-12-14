@@ -1,7 +1,7 @@
 import {
   ArrowLeftRight,
   ArrowUpRight,
-  BookOpen,
+  Store,
   ChevronDown,
   Cpu,
   Gamepad2,
@@ -17,33 +17,12 @@ import {
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
-import { servicePages, servicePath } from '../config/services';
+import { servicePages } from '../config/services';
 import { siteConfig } from '../config/site';
 import { usePageNavigation } from '../lib/navigation';
 import './navigation.css';
 
-export function Signature() {
-  return (
-    <span className="upgrade-signature" aria-hidden="true">
-      <svg className="signature-mark" viewBox="0 0 54 46" fill="currentColor">
-        <path d="M7 4h11l-5 26 3 4h11l4-4 3-16h-7L42 1l11 13h-8l-4 20-11 10H10L1 34z" />
-        <g className="signature-fan">
-          <circle cx="23.5" cy="22.5" r="2" />
-          {[0, 60, 120, 180, 240, 300].map((angle) => (
-            <path
-              key={angle}
-              transform={`rotate(${angle} 23.5 22.5)`}
-              d="M22 20c-3-4 0-6 5-5-3 .5-2 3-3 5z"
-            />
-          ))}
-        </g>
-      </svg>
-      <span className="signature-type">
-        Upgrade<span>Gaming PCs</span>
-      </span>
-    </span>
-  );
-}
+import { Signature, LogoPulse } from './Brand';
 
 const icons = new Map([
   ['repairs', Wrench],
@@ -54,25 +33,22 @@ const icons = new Map([
 const destinations = [
   {
     to: '/products',
-    label: 'Shop PCs',
+    label: 'Shop PCs', icon: Gamepad2,
     links: [
       { to: '/products?type=gaming#inventory', label: 'Gaming PCs', Icon: Gamepad2 },
       { to: '/products?type=everyday#inventory', label: 'Everyday PCs', Icon: Monitor },
-      { to: '/experience', label: 'PC buying guide', Icon: BookOpen },
     ],
   },
   {
     to: '/services',
-    label: 'Services',
+    label: 'Repairs & more', icon: Wrench,
     links: servicePages.map(({ slug, title }) => ({
-      to: servicePath(slug),
+      to: '/services?service=' + slug + '#repair-inquiry',
       label: title,
       Icon: icons.get(slug) || Monitor,
     })),
   },
-  { to: '/about', label: 'Our story' },
-  { to: '/visit', label: 'Visit us' },
-  { to: '/contact', label: 'Contact' },
+  { to: '/visit', label: 'Visit us', icon: Store },
 ];
 
 type Navigate = (event: MouseEvent<HTMLAnchorElement>, to: string) => void;
@@ -116,7 +92,7 @@ function Navigation({ mobile = false, navigate }: { mobile?: boolean; navigate: 
         setExpanded('');
       }}
     >
-      {destinations.map(({ to, label, links }) => {
+      {destinations.map(({ to, label, links, icon: Symbol }) => {
         const open = expanded === to;
         const panel = name + '-' + to.slice(1);
         return (
@@ -129,7 +105,7 @@ function Navigation({ mobile = false, navigate }: { mobile?: boolean; navigate: 
                 navigate(event, to);
               }}
             >
-              {label}
+              <Symbol size={19} aria-hidden="true"/> {label}
               {mobile && !links && <ArrowUpRight size={18} aria-hidden="true" />}
             </NavLink>
             {links && (
@@ -229,7 +205,7 @@ export default function Header() {
               aria-label={account}
               onClick={(event) => navigate(event, '/account')}
             >
-              <UserRound size={19} aria-hidden="true" />
+              <UserRound size={19} aria-hidden="true" />{account}
             </NavLink>
           )}
           <a
@@ -238,14 +214,14 @@ export default function Header() {
             aria-label={'Call the shop at ' + siteConfig.phone}
           >
             <Phone size={17} aria-hidden="true" />
-            <span>{siteConfig.phone}</span>
+            <span>{siteConfig.phone}</span><b>Call</b>
           </a>
           {ready ? (
             <button
               type="button"
               ref={toggle}
               className="mast-toggle"
-              aria-label="Open navigation"
+              aria-label="Open navigation menu"
               aria-controls="mobile-navigation"
               aria-expanded="false"
               aria-haspopup="dialog"
@@ -256,11 +232,11 @@ export default function Header() {
                 toggle.current?.setAttribute('aria-expanded', 'true');
               }}
             >
-              <Menu size={24} aria-hidden="true" />
+              <Menu size={20} aria-hidden="true" /> Menu
             </button>
           ) : (
-            <a className="mast-toggle" href="#footer-navigation" aria-label="Open navigation">
-              <Menu size={24} aria-hidden="true" />
+            <a className="mast-toggle" href="#footer-navigation" aria-label="Open navigation menu">
+              <Menu size={20} aria-hidden="true" /> Menu
             </a>
           )}
         </div>
@@ -296,9 +272,9 @@ export default function Header() {
             dragStart.current = null;
           }}
         >
-          <span>Menu</span>
+          {ready && <LogoPulse scope="sheet"/>}
           <button type="button" aria-label="Close navigation" onClick={() => dialog.current?.close?.()}>
-            <X size={22} aria-hidden="true" />
+            <X size={19} aria-hidden="true" />Close
           </button>
         </div>
         {/* Mount before the first tap so showModal measures the finished sheet once. */}

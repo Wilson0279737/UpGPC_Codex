@@ -1,31 +1,14 @@
-.floor-nav,.floor-end,.floor-top,.floor-buttons,.floor-item,.floor-info>div,.floor-nav a {display:flex;align-items:center;gap:16px}
-.floor-nav {
-  position:relative;padding-block:20px;border-block:1px solid var(--studio-line);
-  gap:0;justify-content:space-between
-}
-.floor-nav a {
-  flex:1;min-height:54px;
-  font-size:clamp(1rem,1.28vw,1.28rem);font-weight:680;letter-spacing:-.02em;
-  padding-inline:clamp(24px,4vw,70px);transition:color .22s;
-}
-.floor-nav a:first-child {padding-left:0}
-.floor-nav a:last-child {padding-right:0}
-.floor-nav a+a {border-left:1px solid var(--studio-line)}
-.floor-nav a svg {color:var(--studio-accent);width:1.35em;height:1.35em}
-.floor-nav a svg:last-child {margin-left:auto;color:#9895ad;width:1em;height:1em}
-.floor-nav a:hover,.floor-nav a:hover svg:last-child {color:#cabaff}
-.floor-nav a svg:last-child,.floor-info svg {transition:transform .3s var(--ease-spring)}
-[data-agency-motion=on] .floor-nav a:hover svg:last-child {transform:translate(3px,-3px)}
-.floor-stock,.floor-visit {padding-block:clamp(56px,7.5vw,120px)}
+.floor-end,.floor-top,.floor-buttons,.floor-item,.floor-info>div {display:flex;align-items:center;gap:16px}
+.floor-stock,.floor-visit {padding-block:clamp(36px,4.8vw,80px)}
 .floor-top,.floor-end,.floor-info>div {justify-content:space-between;flex-wrap:wrap}
 .floor-top {margin-bottom:34px}
 .floor-top h2,.floor-visit h2 {font-weight:780;letter-spacing:-.041em;font-size:clamp(2rem,3.65vw,3.85rem);line-height:1.11}
 .floor-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
 .floor-item {
   padding:14px;gap:clamp(16px,1.9vw,32px);align-items:stretch;
-  border-radius:18px;border:1px solid var(--studio-line);background:#101117;transition:border-color .25s;
+  border-radius:18px;border:1px solid var(--studio-line);background:#ffffff;transition:border-color .25s;
 }
-.floor-item:hover {border-color:#917fce}
+.floor-item:hover {border-color:#1881da}
 .floor-photo {width:39%;flex:none;border-radius:10px;overflow:hidden;background:var(--studio-surface);align-self:center;display:grid;place-items:center}
 .floor-photo img {width:100%;height:auto;aspect-ratio:3/4;object-fit:cover;transition:transform var(--scene-time) var(--ease-out)}
 [data-agency-motion=on] .floor-item:hover img {transform:scale(1.04)}
@@ -33,9 +16,9 @@
 .floor-info {display:flex;flex-direction:column;align-items:start;justify-content:center;padding:12px 14px 12px 0;flex:1;min-width:0}
 .floor-info h3 {font-size:clamp(1.16rem,1.6vw,1.75rem);font-weight:720;line-height:1.24;letter-spacing:-.04em;overflow-wrap:anywhere;margin-block:15px 9px}
 .floor-info p,.floor-end p {color:var(--studio-muted);font-size:.91rem;line-height:1.65}
-.floor-info>div {border-top:1px solid var(--studio-line);padding-top:15px;margin-top:20px;width:100%;color:#c5adff;font-size:1.35rem}
-.floor-state {font:600 .72rem var(--mono);letter-spacing:.1em;text-transform:uppercase;color:#8bdfca;display:flex;align-items:center;gap:8px}
-.floor-state[data-status=reserved] {color:#ffce8f}
+.floor-info>div {border-top:1px solid var(--studio-line);padding-top:15px;margin-top:20px;width:100%;color:#105eb5;font-size:1.35rem}
+.floor-state {font:600 .72rem var(--mono);letter-spacing:.1em;text-transform:uppercase;color:#006c58;display:flex;align-items:center;gap:8px}
+.floor-state[data-status=reserved] {color:#815100}
 .floor-state::before {content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
 .floor-end {margin-top:20px}
 .floor-visit {border-top:1px solid var(--studio-line);display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:9%}
@@ -54,10 +37,6 @@
   .floor-visit {gap:5%}
 }
 @media(max-width:760px){
-  .floor-nav {padding-block:12px}
-  .floor-nav a {flex-direction:column;padding:4px!important;font-size:clamp(.73rem,2.8vw,.92rem);gap:8px;text-align:center}
-  .floor-nav a svg {width:20px;height:20px}
-  .floor-nav a svg:last-child {display:none}
   .floor-top,.floor-end {gap:8px}
   .floor-top {margin-bottom:18px}
   .floor-visit {grid-template-columns:1fr;gap:35px}
@@ -72,3 +51,7 @@
   .floor-info>div {font-size:1.13rem;margin-top:10px;padding-top:10px}
   .floor-photo {width:36%}
 }
+
+.floor-info .pc-cost small {font-size:.78rem}
+.floor-item:hover {box-shadow:0 15px 36px #1458a712}
+@media(max-width:550px) {.floor-info>div>svg {display:none}.floor-end {font-size:.88rem;color:var(--studio-muted)}}

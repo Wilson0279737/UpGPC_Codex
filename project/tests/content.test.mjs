@@ -203,3 +203,15 @@ test('shopping categories use listing copy and leave unmarked systems in All PCs
   assert.deepEqual(searchProducts(catalog, { type: 'everyday' }), [workstation]);
   assert.equal(searchProducts(catalog).length, 3);
 });
+
+test('search accepts a typo in a word but keeps hardware numbers and acronyms exact', () => {
+  const listing = { ...pc, title: 'Gaming desktop', gpu: 'RTX 4070 SUPER', cpu: 'Intel Core i7-14700F', ram: '32 GB DDR5' };
+  const sold = { ...listing, status: 'sold' };
+  for (const query of ['gmaing 4070', '14700f', 'GAMNG i7.14700f', 'desktopp', '32gb gamung', 'RTX-4070/SUPER']) {
+    assert.deepEqual(searchProducts([listing], { query }), [listing]);
+    assert.deepEqual(searchSoldProducts([sold], { query }), [sold]);
+  }
+  for (const query of ['RTX 4080', 'GTX 4070', '14700K', 'gmaing 64gb', '4060super', '4070 ti']) {
+    assert.deepEqual(searchProducts([listing], { query }), []);
+  }
+});

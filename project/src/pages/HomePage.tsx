@@ -1,18 +1,14 @@
-import { ArrowRight, ArrowUpRight, ArrowLeftRight, Cpu, MapPin, Monitor, Store } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, MapPin, Monitor } from 'lucide-react';
 import { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import Hero from '../components/Hero';
 import { useShopMotion } from '../components/experience/useExperienceMotion';
 import ResponsiveImage from '../components/ui/ResponsiveImage';
-import { inventory, formatPcPrice, productPath } from '../config/inventory';
+import { inventory, productPath } from '../config/inventory';
 import { siteConfig, siteContent } from '../config/site';
 import './floor.css';
-
-const shortcuts = [
-  { label: 'Custom builds', to: '/services/custom-builds', icon: Cpu },
-  { label: 'PC trade-ins', to: '/services/trade-ins', icon: ArrowLeftRight },
-  { label: 'Visit the store', to: '/visit', icon: Store },
-];
+import Price from '../components/Price';
+import RecentPCs from '../components/RecentPCs';
 
 function Showroom() {
   const title = useRef<HTMLHeadingElement>(null);
@@ -76,10 +72,10 @@ function Showroom() {
             ))}
           </em>
         </h2>
-        <p>Tell us what you play. Try a PC in the shop and see how it feels before you decide.</p>
+
         <address>{siteConfig.address}</address>
         <p>
-          {siteConfig.hoursSummary} {siteConfig.hoursNote}
+          {siteConfig.hoursSummary}
         </p>
         <div className="floor-buttons">
           <a
@@ -107,18 +103,9 @@ export default function HomePage() {
     <div className="home-page">
       <Hero />
       <div className="studio-wrap">
-        <nav className="floor-nav" aria-label="Shop shortcuts">
-          {shortcuts.map(({ label, to, icon: Icon }) => (
-            <Link to={to} key={to}>
-              <Icon aria-hidden="true" />
-              {label}
-              <ArrowUpRight aria-hidden="true" />
-            </Link>
-          ))}
-        </nav>
         <section id="on-the-floor" className="floor-stock" aria-labelledby="floor-title">
           <div className="floor-top">
-            <h2 id="floor-title">On the showroom floor</h2>
+            <h2 id="floor-title">In the shop</h2>
             <Link className="studio-inline-link" to="/products">
               Shop all PCs <ArrowRight size={17} aria-hidden="true" />
             </Link>
@@ -148,7 +135,7 @@ export default function HomePage() {
                     <h3>{pc.title}</h3>
                     <p>{[pc.cpu, pc.ram, pc.storage].filter(Boolean).join(' · ')}</p>
                     <div>
-                      <strong>{formatPcPrice(pc.price)}</strong>
+                      <Price price={pc.price} />
                       <ArrowRight size={21} aria-label="View PC" />
                     </div>
                   </div>
@@ -163,15 +150,11 @@ export default function HomePage() {
               </a>
             </p>
           )}
-          <div className="floor-end">
-            <p>Call to confirm pricing and availability before you visit.</p>
-            <Link to="/experience" className="studio-inline-link">
-              Buying your first gaming PC? <ArrowRight size={17} aria-hidden="true" />
-            </Link>
-          </div>
+          <p className="floor-end">Call to confirm stock and pickup pricing.</p>
         </section>
         <Showroom />
       </div>
+      <RecentPCs />
     </div>
   );
 }

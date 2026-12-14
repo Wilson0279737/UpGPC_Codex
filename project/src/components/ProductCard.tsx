@@ -1,8 +1,9 @@
 import { ArrowRight, Check, Clock3, Columns2, Maximize2, Monitor } from 'lucide-react';
 import { type PointerEvent, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { formatPcPrice, productPath, type ListedProduct } from '../config/inventory';
+import { productPath, type ListedProduct } from '../config/inventory';
 import ProductSpecs from './ProductSpecs';
+import Price from './Price';
 import SavePcButton from './SavePcButton';
 import { useShopMotion } from './experience/useExperienceMotion';
 import './product-cards.css';
@@ -66,10 +67,10 @@ export default function ProductCard({ product, onDetails, onCompare, compared = 
         <span className={'pc-stock ' + (reserved ? 'pc-stock--reserved' : '')}>
           <StatusIcon size={13} aria-hidden="true" />{reserved ? 'Reserved' : 'Available'}
         </span>
-        <span className="pc-shop-label">{product.formFactor === 'laptop' ? 'Laptop' : 'Desktop'}</span>
+
       </div>
       <h2 id={'title-' + product.id}><Link to={productPath(product)}>{product.title}</Link></h2>
-      <span className="pc-price">{formatPcPrice(product.price)}</span>
+      <span className="pc-price"><Price price={product.price} /></span>
       <ProductSpecs product={product} />
       <div className="pc-card-actions">
         <Link className="pc-action pc-action--primary" to={productPath(product)}>
@@ -78,7 +79,7 @@ export default function ProductCard({ product, onDetails, onCompare, compared = 
         {onCompare && <button className="compare-toggle" type="button" aria-pressed={compared}
           disabled={compareDisabled} aria-label={(compared ? 'Added to comparison, remove: ' : 'Compare this PC: ') + product.title} onClick={onCompare}>
           {compared ? <Check size={17} aria-hidden="true" /> : <Columns2 size={17} aria-hidden="true" />}
-          {compared ? 'Added to comparison' : 'Compare this PC'}
+          {compared ? 'Added' : 'Compare'}
         </button>}
       </div>
     </div>

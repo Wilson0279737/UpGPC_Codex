@@ -60,18 +60,5 @@ export default function AboutPage() {
       <StoryPortrait />
     </section>
     <PhotoCompare />
-    <section className="story-row story-tail" aria-labelledby="about-help">
-      <div>
-        <p className="studio-kicker">In the store</p>
-        <h2 id="about-help">Bring your questions.</h2>
-      </div>
-      <div>
-        <p className="studio-lead">{siteContent.about.body}</p>
-        <div className="story-actions">
-          <Link to="/experience" className="studio-button">PC buying guide <ArrowRight size={17} aria-hidden="true" /></Link>
-          <Link to="/services" className="studio-button-secondary">Repairs & upgrades</Link>
-        </div>
-      </div>
-    </section>
   </div>;
 }

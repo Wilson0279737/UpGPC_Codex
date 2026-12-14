@@ -11,17 +11,42 @@ export function soldProducts(products) {
     .sort((a, b) => a.title.localeCompare(b.title));
 }
 
-// Compare each search term against a single field, ignoring common hardware
-// formatting differences such as RTX4070, i7-14700F and 32 GB.
-const normalizeSpec = text => text.toLowerCase().replace(/[\s\-–—]+/g, '');
+// Accept common punctuation and spacing differences, even within part numbers.
+const normalizeSpec = text => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+// One typo, missed key or swapped pair in an ordinary word. Never guess a
+// model number, capacity or short acronym (e.g. GTX versus RTX).
+function closeWord(a, b) {
+  if (Math.abs(a.length - b.length) > 1 || b.length < 5 || !/^[a-z]+$/.test(b)) return false;
+  if (a.length < b.length) return closeWord(b, a);
+  let i = 0;
+  while (i < b.length && a[i] === b[i]) i++;
+  if (a.length !== b.length) return a.slice(i + 1) === b.slice(i);
+  return a.slice(i + 1) === b.slice(i + 1) ||
+    (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+}
+
 function matchesQuery(query) {
-  const terms = query.trim().split(/\s+/).map(normalizeSpec).filter(Boolean);
+  const terms = query.trim()
+    .replace(/(\d)\s+(ti|xt|xtx|super|gb|tb|mb)\b/gi, '$1$2')
+    .split(/\s+/).map(normalizeSpec).filter(Boolean);
   return product => {
     if (!terms.length) return true;
-    const fields = [product.title, product.description, product.cpu, product.gpu,
-      product.ram, product.storage, product.brand, product.formFactor || 'desktop']
-      .filter(Boolean).map(normalizeSpec);
-    return terms.every(term => fields.some(field => field.includes(term)));
+    const raw = [product.title, product.description, product.cpu, product.gpu,
+      product.ram, product.storage, product.brand, product.formFactor || 'desktop'].filter(Boolean);
+    const fields = raw.map(normalizeSpec);
+    let words;
+    return terms.every(term => {
+      // A search for 8 GB must not pick up 128 GB.
+      if (/^\d/.test(term)) {
+        const numeric = new RegExp('(?:^|[^0-9])' + term);
+        return raw.some(field => numeric.test(field.toLowerCase().replace(/(\d)[\s-]+(?=[a-z])/gi, '$1')));
+      }
+      if (fields.some(field => field.includes(term))) return true;
+      if (!/^[a-z]{5,}$/.test(term)) return false;
+      words ??= raw.join(' ').toLowerCase().split(/[^a-z0-9]+/);
+      return words.some(word => closeWord(term, word));
+    });
   };
 }
 

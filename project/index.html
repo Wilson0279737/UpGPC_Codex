@@ -6,7 +6,29 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-tiny-logo.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <link rel="preload" href="/fonts/jakarta.woff2" as="font" type="font/woff2" crossorigin />
-    <meta name="theme-color" content="#08090e" />
+    <meta name="theme-color" content="#ffffff" />
+    <script>
+      // Play only on direct home visits. Never lock scroll, focus or clicks.
+      (() => {
+        if (location.pathname !== '/' || location.search || location.hash ||
+            !matchMedia('(prefers-reduced-motion: no-preference)').matches) return;
+        try { if (localStorage.getItem('upgrade-showroom-motion') === 'paused') return } catch {}
+        const html = document.documentElement
+        const events = ['pointerdown', 'keydown', 'wheel', 'scroll', 'pagehide', 'popstate']
+        function ended(event) {
+          if (event.animationName === 'curtain') finish()
+        }
+        const finish = () => {
+          document.removeEventListener('animationend', ended)
+          html.removeAttribute('data-ignite')
+          events.forEach(type => removeEventListener(type, finish))
+        }
+        events.forEach(type => addEventListener(type, finish, { passive: true }))
+        document.addEventListener('animationend', ended)
+        html.setAttribute('data-ignite', '')
+        setTimeout(finish, 3400)
+      })()
+    </script>
     <!--ssg-head-start-->
     <title>Upgrade Gaming PCs + Repair</title>
     <meta name="robots" content="noindex,follow" />

@@ -1,4 +1,4 @@
-import { Archive, ArrowRight, ChevronLeft, ChevronRight, Laptop, Monitor, Search, X } from 'lucide-react';
+import { Archive, ArrowRight, ChevronLeft, ChevronRight, Laptop, Monitor, Search } from 'lucide-react';
 import { useRef } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { formatPcPrice, soldInventory, type ListedProduct } from '../config/inventory';
@@ -65,9 +65,9 @@ export default function SoldProductInventory() {
         <SectionHeader titleId="sold-pcs-title" eyebrow="A look at our past PCs" title="Sold PCs" description="Explore gaming systems from our Marketplace history. These PCs are already sold—use them as inspiration, then ask us about a similar setup." />
         <span className="sold-total"><Archive size={17} aria-hidden="true" />{soldInventory.length} sold {soldInventory.length === 1 ? 'listing' : 'listings'}</span>
       </div>
-      <div className="sold-notice"><span className="pc-stock pc-stock--sold"><Archive size={13} aria-hidden="true" />Sold archive</span><p>These systems are no longer available. Prices show the last advertised amount, which may differ from the final sale price.</p><a href="#inventory">Shop available PCs<ArrowRight size={15} aria-hidden="true" /></a></div>
+      <div className="sold-notice"><span className="pc-stock pc-stock--sold"><Archive size={13} aria-hidden="true" />Sold archive</span><p>Prices shown were the last advertised prices.</p><a href="#inventory">Shop available PCs<ArrowRight size={15} aria-hidden="true" /></a></div>
       <div className="sold-toolbar">
-        <label className="inventory-search"><span className="sr-only">Search sold PCs</span><Search size={19} aria-hidden="true" /><input type="search" maxLength={120} value={query} onChange={event => updateFilter('sold-q', event.target.value)} placeholder="Search a PC name, processor, or graphics card" />{query && <button type="button" aria-label="Clear sold PC search" onClick={() => updateFilter('sold-q', '')}><X size={17} aria-hidden="true" /></button>}</label>
+        <div className="inventory-search"><Search size={19} aria-hidden="true" /><input aria-label="Search sold PCs" type="search" maxLength={120} value={query} onChange={event => updateFilter('sold-q', event.target.value)} placeholder="Search sold PCs" />{query && <button type="button" aria-label="Clear sold PC search" onClick={() => updateFilter('sold-q', '')}>Clear</button>}</div>
         <label className="inventory-sort"><span>System</span><select value={formFactor} onChange={event => updateFilter('sold-type', event.target.value, 'all')}><option value="all">All systems</option><option value="desktop">Desktops</option><option value="laptop">Gaming laptops</option></select></label>
         <label className="inventory-sort"><span>Sort by</span><select value={sort} onChange={event => updateFilter('sold-sort', event.target.value, 'title')}><option value="title">Name: A to Z</option><option value="price-low">Last price: low to high</option><option value="price-high">Last price: high to low</option></select></label>
       </div>

@@ -1,8 +1,8 @@
 import StockCount from './StockCount';
 import ComparisonTray from './ComparisonTray';
 import { comparisonProducts, toggleComparison, MAX_COMPARE } from '../lib/compare.mjs';
-import { ArrowDown, ArrowUpRight, ChevronDown, Columns2, Gamepad2, LayoutGrid, Monitor, Search, SearchX, X } from 'lucide-react';
-import { useRef } from 'react';
+import { ArrowDown, ArrowUpRight, ChevronDown, Columns2, Gamepad2, LayoutGrid, Monitor, Search, SearchX, SlidersHorizontal, X } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { inventory, formatPcPrice, type ListedProduct } from '../config/inventory';
 import { searchProducts } from '../lib/inventory.mjs';
@@ -54,6 +54,16 @@ export default function ProductInventory() {
     void navigate({ search: next.toString(), hash: location.hash.startsWith('#pc-') ? '#inventory' : location.hash }, { replace: true, preventScrollReset: true });
   };
   const products = searchProducts(inventory, { query, availability, sort, type: category }).filter(pc => budget === 'all' || (typeof pc.price === 'number' && pc.price <= Number(budget)));
+  // Preview the next matching PC without adding a new history entry per step.
+  const currentIndex = selected ? products.indexOf(selected) : -1;
+  const preview = (direction: number) => {
+    const next = new URLSearchParams(params);
+    const target = products[(currentIndex + direction + products.length) % products.length];
+    next.set('pc', target.id);
+    void navigate({ search: next.toString(), hash: location.hash }, { replace: true, state: location.state, preventScrollReset: true });
+  };
+  const hasFilters = availability !== 'all' || sort !== 'availability' || budget !== 'all';
+  const [showFilters, setShowFilters] = useState(hasFilters);
   const filtered = Boolean(query || category !== 'all' || availability !== 'all' || sort !== 'availability' || budget !== 'all');
   const updateFilter = (key: string, value: string, defaultValue = 'all') => {
     const next = new URLSearchParams(params);
@@ -89,26 +99,31 @@ export default function ProductInventory() {
             <div className="inventory-search">
               <Search size={19} aria-hidden="true" />
               <input ref={searchRef} type="search" aria-label="Search current PCs" maxLength={120} value={query}
-                onChange={event => updateFilter('q', event.target.value, '')} placeholder="Search by name or specs" />
+                onChange={event => updateFilter('q', event.target.value, '')} placeholder="Search PCs or parts" autoComplete="off" spellCheck={false} autoCapitalize="none" />
               {query && <button type="button" aria-label="Clear PC search" onClick={() => {
                 searchRef.current?.focus();
                 updateFilter('q', '', '');
-              }}><X size={17} aria-hidden="true" /></button>}
+              }}>Clear</button>}
             </div>
-            <label className="inventory-sort"><span className="sr-only">Budget</span>
+            <button className="inventory-filter-toggle" type="button" aria-controls="inventory-filters" aria-expanded={showFilters} onClick={() => setShowFilters(previous => !previous)}>
+              <SlidersHorizontal size={17} aria-hidden="true" />Filters{hasFilters ? ' •' : ''}
+            </button>
+          </div>
+          <div id="inventory-filters" hidden={!showFilters} className="inventory-controls inventory-filters">
+            <label className="inventory-sort"><span>Budget</span>
               <select value={budget} onChange={event => updateFilter('budget', event.target.value)}>
                 <option value="all">Any budget</option>
                 {budgetOptions.map(limit => <option key={limit} value={limit}>Up to {formatPcPrice(Number(limit))}</option>)}
               </select>
               <ChevronDown size={16} aria-hidden="true" />
             </label>
-            <label className="inventory-sort"><span className="sr-only">Sort by</span>
+            <label className="inventory-sort"><span>Sort by</span>
               <select value={sort} onChange={event => updateFilter('sort', event.target.value, 'availability')}>
-                <option value="availability">Sort by stock</option><option value="price-low">Lowest price</option><option value="price-high">Highest price</option>
+                <option value="availability">Availability</option><option value="price-low">Lowest price</option><option value="price-high">Highest price</option>
               </select>
               <ChevronDown size={16} aria-hidden="true" />
             </label>
-            {(hasReserved || availability !== 'all') && <label className="inventory-sort inventory-stock"><span className="sr-only">Filter PCs by availability</span>
+            {(hasReserved || availability !== 'all') && <label className="inventory-sort inventory-stock"><span>Stock</span>
               <select value={availability} onChange={event => updateFilter('stock', event.target.value)}>
                 <option value="all">All stock</option><option value="available">Available</option><option value="reserved">Reserved</option>
               </select>
@@ -120,12 +135,13 @@ export default function ProductInventory() {
           {filtered && <button type="button" onClick={resetFilters}>Reset filters <X size={15} aria-hidden="true" /></button>}
           {compared.length > 0 && <a href="#compare-pcs"><Columns2 size={16} aria-hidden="true" />Compare PCs ({compared.length}/{MAX_COMPARE}) <ArrowDown size={15} aria-hidden="true" /></a>}
         </div>}
-        {products.length === 0 ? <div className="inventory-empty"><SearchX size={32} aria-hidden="true" /><h2>No PCs match these filters.</h2><p>Try a different specification or budget, or call us for help finding a system.</p><button type="button" className="pc-action pc-action--primary" onClick={resetFilters}>Show all current PCs</button></div>
+        {products.length === 0 ? <div className="inventory-empty"><SearchX size={32} aria-hidden="true" /><h2>No PCs match these filters.</h2><button type="button" className="pc-action pc-action--primary" onClick={resetFilters}>Show all current PCs</button></div>
           : <div className="pc-grid">{products.map(product => <ProductCard key={product.id} product={product} onDetails={openDetails} onCompare={()=>toggle(product.id)} compared={comparison.includes(product.id)} compareDisabled={compared.length>=MAX_COMPARE&&!comparison.includes(product.id)} />)}</div>}
         <ComparisonTray products={compared} remove={toggle} clear={()=>setComparison([])} />
-        <p className="inventory-footnote">Need something different? <a href={siteConfig.phoneHref}>Talk through your budget with the shop<ArrowUpRight size={14} aria-hidden="true" /></a></p>
+        <p className="inventory-footnote"><a href={siteConfig.phoneHref}>Ask about a custom build<ArrowUpRight size={14} aria-hidden="true" /></a></p>
       </>}
     </div>
-    {selected && <ProductDetailsDialog key={selected.id} product={selected} onClose={closeDetails} />}
+    {selected && <ProductDetailsDialog product={selected} onClose={closeDetails}
+      navigation={currentIndex >= 0 && products.length > 1 ? { currentIndex, count: products.length, preview } : undefined} />}
   </section>;
 }

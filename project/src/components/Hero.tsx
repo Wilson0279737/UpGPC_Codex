@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowRight, MapPin, Wrench } from 'lucide-react';
+import { ArrowRight, MapPin, Wrench } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { siteConfig, siteContent } from '../config/site';
 import Rig from './Rig';
@@ -55,15 +55,12 @@ export default function Hero() {
                 Shop PCs <ArrowRight size={21} aria-hidden="true" />
               </span>
             </Link>
-            <Link to="/services" className="hero-service studio-button-secondary">
+            <Link to="/services" className="hero-service">
               <Wrench size={18} aria-hidden="true" />
-              Repairs &amp; upgrades
+              Get repairs
             </Link>
           </div>
-          <a className="hero-scroll" href="#on-the-floor">
-            <ArrowDown size={19} aria-hidden="true" />
-            Browse current stock
-          </a>
+
         </div>
         <Rig hero />
       </div>

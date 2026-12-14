@@ -1,8 +1,7 @@
 import { useRef, useState, type CSSProperties } from 'react';
-import { ArrowRight, ArrowUpRight, Clock3, MapPin, Phone, Plus, RotateCcw } from 'lucide-react';
-import { Link } from 'react-router-dom';
-import { siteConfig, siteContent } from '../config/site';
-import { servicePages, servicePath } from '../config/services';
+import { ArrowUpRight, Clock3, Mail, MapPin, Plus, RotateCcw } from 'lucide-react';
+import StoreDirections from '../components/StoreDirections';
+import { siteConfig } from '../config/site';
 import { useShopMotion } from '../components/experience/useExperienceMotion';
 import ResponsiveImage from '../components/ui/ResponsiveImage';
 import './shop-story.css';
@@ -82,8 +81,8 @@ export default function VisitPage() {
   return <div className="studio-page studio-wrap shop-story">
     <div className="story-row story-visit">
       <div>
-        <p className="studio-kicker">Visit the showroom</p>
-        <h1 className="studio-page-title">Play before you pay in {siteConfig.city}.</h1>
+        <p className="studio-kicker">Swartz Creek, MI</p>
+        <h1 className="studio-page-title">Visit the shop.</h1>
         <address>
           <MapPin size={20} aria-hidden="true" />
           <div>{siteConfig.streetAddress}<br />{siteConfig.city}, {siteConfig.state} {siteConfig.postalCode}</div>
@@ -95,28 +94,10 @@ export default function VisitPage() {
             <a href={siteConfig.googleMapsUrl} target="_blank" rel="noopener noreferrer">Check hours on Google Maps <ArrowUpRight size={15} aria-hidden="true" /></a>
           </div>
         </div>
-        <div className="story-actions">
-          <a className="studio-button" href={siteConfig.googleMapsUrl} target="_blank" rel="noopener noreferrer">Get directions <ArrowUpRight size={17} aria-hidden="true" /></a>
-          <a className="studio-button-secondary" href={siteConfig.phoneHref}><Phone size={16} aria-hidden="true" /> Call {siteConfig.phone}</a>
-        </div>
+        <a className="shop-email" href={siteConfig.emailHref}><Mail size={20} aria-hidden="true" /> {siteConfig.email}</a>
+        <StoreDirections />
       </div>
       <ShowroomViews />
     </div>
-    <section className="story-row story-tail" aria-labelledby="visit-info">
-      <div>
-        <p className="studio-kicker">Plan your visit</p>
-        <h2 id="visit-info">Which games do you play?</h2>
-        <p className="studio-lead">Tell us your favorite games and your budget. We’ll help you find a system to try.</p>
-        <Link to="/products" className="studio-inline-link">Browse current PCs <ArrowRight size={17} aria-hidden="true" /></Link>
-      </div>
-      <div className="visit-details">
-        <p>{siteContent.policies.pickup}</p>
-        <p>{siteContent.policies.shipping}</p>
-        <div className="visit-options">
-          {servicePages.map(service => <Link key={service.slug} to={servicePath(service.slug)}>{service.title}</Link>)}
-          <Link to="/experience">PC buying guide</Link>
-        </div>
-      </div>
-    </section>
   </div>;
 }

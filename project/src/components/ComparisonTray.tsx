@@ -1,12 +1,14 @@
 import { Link } from 'react-router-dom';
 import { ArrowUp, ArrowRight } from 'lucide-react';
-import { formatPcPrice, productPath, conditionLabel, type ListedProduct } from '../config/inventory';
+import Price from './Price';
+import type { ReactNode } from 'react';
+import { productPath, conditionLabel, type ListedProduct } from '../config/inventory';
 import { siteConfig } from '../config/site';
 import { MAX_COMPARE } from '../lib/compare.mjs';
 
-const fields: { name: string; value: (pc: ListedProduct) => string }[] = [
-  { name: 'Price', value: pc => formatPcPrice(pc.price) },
-  { name: 'Stock', value: pc => pc.status === 'reserved' ? 'Reserved' : 'Listed available' },
+const fields: { name: string; value: (pc: ListedProduct) => ReactNode }[] = [
+  { name: 'Price', value: pc => <Price price={pc.price} /> },
+  { name: 'Stock', value: pc => pc.status === 'reserved' ? 'Reserved' : 'Available' },
   { name: 'Graphics', value: pc => pc.gpu || 'Not listed' },
   { name: 'Processor', value: pc => pc.cpu || 'Not listed' },
   { name: 'Memory', value: pc => pc.ram || 'Not listed' },
@@ -49,7 +51,7 @@ export default function ComparisonTray({ products, remove, clear }: ComparisonPr
         </tbody>
       </table>
     </div>
-    <p className="agency-small">Confirm availability, warranty and game performance with the shop.</p>
+
     <div className="agency-actions">
       <a className="agency-link" href="#inventory"><ArrowUp size={16} aria-hidden="true" />Back to PCs</a>
       <a className="agency-link" href={siteConfig.phoneHref}>Call for help choosing</a>

@@ -142,7 +142,10 @@ if (pages.get('/').route.robots.includes('noindex')) {
 assert.ok(!sitemapUrls.some(url => url.includes('/__review/')), 'Review fixtures are excluded from discovery.');
 console.log(`Static HTML verified: ${routes.length} documents, ${inventory.length} current products, ${sold.length} sold archives, ${services.pages.length} services, ${sitemapUrls.length} sitemap URLs. CMS values, Product/Offer/Service data, canonicals, private exclusions and 404 routing match.`);
 
-assert.ok(pages.get('/').body.includes('Buying your first gaming PC?'));
+assert.match(pages.get('/').body, /id="welcome-graphics-card"/);
+assert.match(pages.get('/').body, /class="upgrade-signature"/);
+assert.doesNotMatch(pages.get('/').body, /Buying your first gaming PC/);
+assert.doesNotMatch(pages.get('/products').body, /id="buyer-guide-title"/);
 assert.match(pages.get('/experience').body,/id="exploded-view"/);
 assert.match(pages.get('/about').body,/id="before-after"/);
 assert.match(pages.get('/about').body,/id="particle-portrait"/);
