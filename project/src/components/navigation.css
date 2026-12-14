@@ -147,7 +147,7 @@ html:has(.mast-sheet[open]) { overflow: hidden; }
   border-radius: 2px;
   background: #6396bb;
 }
-.sheet-bar button { color: #0b2348; border-radius: 13px; padding:0 12px; background: #eaf4ff; }
+.sheet-bar button { font:600 .92rem var(--display, sans-serif); letter-spacing:0; color: #0b2348; border-radius: 13px; padding:0 12px; background: #eaf4ff; }
 .sheet-nav .mast-group { flex-wrap: wrap; border-bottom: 1px solid var(--mast-edge); }
 .sheet-nav .mast-group:last-child { border-bottom: 0; }
 .sheet-nav .mast-link {
@@ -160,7 +160,7 @@ html:has(.mast-sheet[open]) { overflow: hidden; }
   color: #0b2348;
 }
 .sheet-nav .mast-link.active, .sheet-account { color: var(--mast-accent); }
-.sheet-nav .mast-link svg:last-child {margin-left:auto}
+.sheet-nav .mast-link svg + svg {margin-left:auto}
 .sheet-nav .mast-link svg { margin-right: 12px; color: #0d5aa6; }
 .sheet-nav .mast-expand { border-radius: 13px; padding:0 12px; background: #f1f7ff; }
 .sheet-nav .mast-panel { flex-basis: 100%; padding-block: 0 12px; }
