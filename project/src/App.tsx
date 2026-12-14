@@ -1,5 +1,5 @@
 import { Route, Routes } from 'react-router-dom';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, type ComponentType } from 'react';
 import Layout from './components/Layout';
 import { RouteBrandLoading, RouteLoadBoundary } from './components/RouteBrandLoading';
 import AboutPage from './pages/AboutPage';
@@ -14,9 +14,9 @@ import VisitPage from './pages/VisitPage';
 import PoliciesPage from './pages/PoliciesPage';
 
 const AccountPage = lazy(() => import('./pages/AccountPage'));
-const ExperiencePage = lazy(() => import('./pages/ExperiencePage'));
+const LazyGuide = lazy(() => import('./pages/ExperiencePage'));
 
-function App() {
+function App({ guide: ExperiencePage = LazyGuide }: { guide?: ComponentType }) {
   return (
     <Routes>
       <Route element={<Layout />}>

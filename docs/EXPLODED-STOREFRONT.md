@@ -35,7 +35,7 @@ The shared motion preference defers to the operating system. Pausing keeps stabl
 | --- | --- |
 | Creative direction, UI and conversion | The previous startup sequence competed with immediate access to products. The store promise, shop and service routes now share the opening screen. A compact landscape treatment brings both actions above the fold at 844 × 390. |
 | 3D, motion and mobile | Early scroll tests clipped the case roof. The desktop illustration stays in view through separation. A vector glass panel replaced a 205 KB transparent render. A rapid tap just after a swipe sometimes lost the browser click. Short stationary touches now work on release. |
-| Front end and QA | Rapid typing could discard characters in URL-driven search. Synchronous input updates preserve the query. A slow guide chunk also triggered React 421 on direct loads. Updating motion preferences as a transition preserves the original guide heading during hydration. Both have regression tests. |
+| Front end and QA | Rapid typing could discard characters in URL-driven search. Synchronous input updates preserve the query. A slow guide chunk also triggered React 421 on direct loads. Motion preferences update as a transition. Direct visits hydrate with the guide module available, so an early signed-out session update also leaves the original guide heading in place. The production account flag was exercised locally with simulated Google provider settings on desktop and phone, up to the sign-in button. Both have regression tests. |
 | Accessibility and customer trust | The PC does not gate products. Keyboard and static paths work without a gesture. The slider uses real shop photographs. Stock data, terms and contact handoffs remain explicit. Automated checks still need human screen-reader and device review. |
 | Search and privacy | The build checks canonicals, structured data, private exclusions, sitemap and real 404s. Preview responses carry noindex. Inquiry details stay local until a customer selects a handoff. The map loads on request. Browser tests isolate outside services. |
 | Performance | The first implementation took 144 ms at the median to open the mobile menu. Mounting its links before the tap removed a second layout. The final sample is below. |
@@ -55,7 +55,7 @@ npm run test:browser
 QA_RUNS=5 node tests/storefront-lab.mjs
 ```
 
-To compare, set QA_BASELINE to a separate built dist directory at e4639b8. QA_OUTPUT selects the output directory. The benchmark alternates the two builds on a loopback server with gzip, a fresh Chromium context, 390 × 844 CSS pixels, 2× density, CPU slowdown of 4×, 120 ms latency and 2.5 Mbps download. It samples through load plus 2.2 seconds, then opens the menu.
+To compare, set QA_BASELINE to a separate built dist directory at e4639b8. QA_OUTPUT selects the output directory. Results below use the candidate at c337f95 before the follow-up for account-enabled direct guide visits. The benchmark alternates the two builds on a loopback server with gzip, a fresh Chromium context, 390 × 844 CSS pixels, 2× density, CPU slowdown of 4×, 120 ms latency and 2.5 Mbps download. It samples through load plus 2.2 seconds, then opens the menu.
 
 | Median of five cold loads per build | PR 11 baseline | PR 12 candidate |
 | --- | ---: | ---: |

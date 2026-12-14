@@ -291,9 +291,12 @@ try {
         await hold;
         return route.continue();
       });
+      const request = p.waitForRequest(/\/assets\/ExperiencePage-[^/]+\.js$/);
       await load(p, '/experience', false);
+      await request;
       const title = await p.locator('main h1').elementHandle();
-      await button(p, 'Open navigation').waitFor();
+      assert.equal(await p.locator('.mast-toggle').getAttribute('href'), '#footer-navigation');
+      assert.ok(await p.locator('main a[href="/products"]').count() > 0);
       assert.equal(await p.locator('.route-brand-loading').count(), 0);
       resume();
       await button(p, 'Explode PC').waitFor();
