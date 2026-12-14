@@ -71,15 +71,20 @@
 .hero-grid .rig-orbit::before {border-color:#b3a4ff47;inset:-9%}
 .hero-grid .rig-controls {margin-top:-10px}
 @media(min-width:761px) and (max-height:520px){
-  .hero-main {--art-size:min(41vw,71svh);--travel:85px}
-  .hero-grid {grid-template-columns:56% 44%}
+  :root {--mast-height:calc(58px + env(safe-area-inset-top, 0px))}
+  .hero-main {--art-size:min(41vw,calc(100svh - var(--mast-height) - 56px))}
+  .hero-grid {grid-template-columns:56% 44%;--travel:0px;align-items:center}
   .hero-grid .rig-stage {position:relative;top:0;padding-top:0}
   .hero-scroll {display:none}
-  .hero-copy {padding-bottom:36px}
+  .hero-grid .hero-copy {min-height:auto;padding-block:12px 18px}
   .hero-copy #home-title {font-size:clamp(2.4rem,5.75vw,3.2rem);margin-block:4px 15px}
   .hero-copy .hero-actions {margin-top:16px}
   .hero-copy .hero-location {font-size:.7rem;min-height:32px}
   .hero-main .hero-copy p {font-size:.9rem;line-height:1.4}
+}
+@media(min-width:761px) and (max-height:375px){
+  .hero-copy .hero-location {display:none}
+  .hero-copy #home-title {font-size:2.5rem}
 }
 @media(min-width:761px) and (max-width:1080px) {
   .hero-actions {gap:10px}

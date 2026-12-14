@@ -47,6 +47,7 @@ export default function Rig({ hero = false }: { hero?: boolean }) {
   const [broken, setBroken] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [part, setPart] = useState<Part | null>(null);
+  const pointTouch = useRef<{ x: number; y: number; id: Part } | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const start = useRef<{ x: number; y: number; initial: number } | null>(null);
   const progress = useRef(0);
@@ -347,7 +348,25 @@ export default function Rig({ hero = false }: { hero?: boolean }) {
                     left: 53 + (item.x - 50 + layer.x * 100) * 0.7 + '%',
                     top: 51 + (item.y - 50 + layer.y * 100) * 0.7 + '%',
                   }}
-                  onClick={() => setPart(part === id ? null : id)}
+                  onPointerDown={(e) => {
+                    if (!e.isPrimary) return;
+                    pointTouch.current =
+                      e.pointerType === 'touch' ? { x: e.clientX, y: e.clientY, id } : null;
+                  }}
+                  onPointerCancel={() => {
+                    pointTouch.current = null;
+                  }}
+                  onPointerUp={(e) => {
+                    // Browsers may suppress a compatibility click just after a swipe.
+                    // Only a short stationary touch gets handled on release.
+                    const t = pointTouch.current;
+                    if (!e.isPrimary || e.pointerType !== 'touch' || t?.id !== id) return;
+                    if (Math.hypot(t.x - e.clientX, t.y - e.clientY) < 10) setPart(part === id ? null : id);
+                  }}
+                  onClick={(e) => {
+                    if (e.detail === 0 || pointTouch.current?.id !== id) setPart(part === id ? null : id);
+                    pointTouch.current = null;
+                  }}
                 >
                   {part === id ? <X size={17} /> : <Plus size={17} />}
                 </button>

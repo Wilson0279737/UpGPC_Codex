@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, startTransition, useContext, useEffect, useState } from 'react';
 
 export const MotionContext = createContext<ReturnType<typeof useExperienceMotion> | null>(null);
 export function useShopMotion() {
@@ -12,13 +12,17 @@ export function useExperienceMotion() {
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
     const update = () => setSystemReduced(preference.matches);
-    update();
-    try {
-      setPaused(window.localStorage.getItem('upgrade-showroom-motion') === 'paused');
-    } catch {
-      /* Storage is optional. */
-    }
-    setReady(true);
+    // Let a slow, server-rendered buying guide hydrate before updating its
+    // motion context. An urgent update here discards the readable HTML.
+    startTransition(() => {
+      update();
+      try {
+        setPaused(window.localStorage.getItem('upgrade-showroom-motion') === 'paused');
+      } catch {
+        /* Storage is optional. */
+      }
+      setReady(true);
+    });
     if (!preference.addEventListener) {
       preference.addListener(update);
       return () => preference.removeListener(update);

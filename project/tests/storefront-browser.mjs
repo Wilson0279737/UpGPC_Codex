@@ -208,6 +208,10 @@ try {
     for (const path of samples) await check('Responsive ' + width + '×' + height + ' ' + path, async () => {
       await load(page, path);
       await noOverflow(page);
+      if (path === '/' && width === 844) {
+        const actions = await page.locator('.hero-actions').boundingBox();
+        assert.ok(actions.y + actions.height <= height, 'shopping and service actions below landscape screen');
+      }
       if (path === '/' && [320,390,768,1440,2560].includes(width)) await shot(page, 'home-' + width, true);
     });
   }
@@ -275,6 +279,26 @@ try {
     if (catalog.length) await page.locator('.inventory-types button[aria-pressed=true]').filter({ hasText: /Gaming/i }).waitFor();
     await page.goBack();
     await page.locator('.hero-shop').waitFor();
+  });
+
+  await check('Direct guide visit retains readable HTML while its JavaScript loads', async () => {
+    const isolated = await contextFor(browser, { viewport: mobile });
+    let resume;
+    const hold = new Promise(resolve => { resume = resolve; });
+    try {
+      const p = await isolated.newPage();
+      await p.route(/\/assets\/ExperiencePage-[^/]+\.js$/, async route => {
+        await hold;
+        return route.continue();
+      });
+      await load(p, '/experience', false);
+      const title = await p.locator('main h1').elementHandle();
+      await button(p, 'Open navigation').waitFor();
+      assert.equal(await p.locator('.route-brand-loading').count(), 0);
+      resume();
+      await button(p, 'Explode PC').waitFor();
+      assert.ok(await title.evaluate(el => el === document.querySelector('main h1')), 'lost guide HTML');
+    } finally { resume(); await isolated.close(); }
   });
 
   // Delay and then fail only the guide chunk. Both cases start in a fresh cache.
