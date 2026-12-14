@@ -4,7 +4,7 @@ Website: [upgradegamingpcs.com](https://upgradegamingpcs.com)
 
 The current app is in `project/`. It uses React 18, TypeScript, Vite 6.4, Tailwind, and React Router. Routes are `/`, `/services`, `/products`, `/about`, and `/contact`. The nested `project/Site1.0/project/` folder contains an older copy. The owner editor is at `/admin/`, with a browser-only practice editor at `/admin/demo.html`.
 
-The discovery update adds `/products/<id>`, four focused `/services/<slug>` pages, `/visit`, `/policies`, and `/experience`. The build renders the same React components into readable static HTML, generates the sitemap from public CMS records, and validates the output. Known routes keep browser navigation; unknown routes return a real 404. See [discovery and showroom implementation](docs/DISCOVERY-AND-SHOWROOM.md) for the content workflow, ten interactions, source evidence, and release checks.
+The discovery update adds `/products/<id>`, four focused `/services/<slug>` pages, `/visit`, `/policies`, and `/experience`. The build renders the same React components into readable static HTML, generates the sitemap from public CMS records, and validates the output. Known routes keep browser navigation; unknown routes return a real 404. See [discovery and showroom implementation](docs/DISCOVERY-AND-SHOWROOM.md) for the original content workflow and source evidence. The [interactive storefront review](docs/EXPLODED-STOREFRONT.md) covers the current buyer guide, motion controls, test procedure, render sources and rollback.
 
 ## Run locally
 
