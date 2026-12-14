@@ -1,0 +1,106 @@
+.rig-stage {
+  position:relative;
+  isolation:isolate;
+  width:100%;
+  display:grid;grid-template-columns:minmax(0,1fr);
+  justify-items:center;
+  align-content:center;
+  min-width:0;
+  --aura:#7953fc;
+}
+.rig-view {
+  grid-row:1;
+  position:relative;
+  isolation:isolate;
+  width:100%;
+  aspect-ratio:1;
+  cursor:grab;
+  touch-action:pan-y pinch-zoom;
+  -webkit-user-select:none;
+  user-select:none;
+}
+.rig-view:active {cursor:grabbing}
+.rig-view::before,.rig-view::after {
+  content:'';
+  pointer-events:none;
+  position:absolute;
+  z-index:-1;
+}
+.rig-view::before {
+  inset:-14% -18%;
+  background:radial-gradient(ellipse at 64% 55%,#616affe6,transparent 42%),
+    radial-gradient(ellipse at 45% 46%,#875dffb8,transparent 60%);
+}
+.rig-view::after {
+  width:75%;height:10%;bottom:3%;left:13%;
+  background:radial-gradient(ellipse closest-side,#030109cc,transparent);
+}
+.rig-orbit,.rig-plane,.rig-piece,.rig-poster,.rig-points {position:absolute;inset:0;pointer-events:none}
+.rig-orbit {
+  inset:4% -2%;border:1px solid #c6afff36;
+  border-radius:50%;transform:rotate(-34deg);
+}
+.rig-orbit::before,.rig-orbit::after {
+  content:"";position:absolute;inset:-6%;border:1px dashed #c6afff26;border-radius:50%
+}
+.rig-orbit::after {inset:7%;border-style:solid}
+.rig-orbit i {width:6px;height:6px;position:absolute;border-radius:50%;background:#e4ddff;box-shadow:0 0 10px 2px var(--aura)}
+.rig-orbit i:nth-child(1) {top:8%;left:21.5%}
+.rig-orbit i:nth-child(2) {top:62%;right:1%}
+.rig-orbit i:nth-child(3) {bottom:27%;left:-.7%}
+.rig-plane {transform:translateY(-2%) scale(1.04)}
+.rig-poster img {width:100%;height:100%}
+.rig-piece {visibility:hidden}
+.rig-piece img {position:absolute;max-width:none}
+.rig-plane[data-open=true] .rig-poster {visibility:hidden}
+.rig-plane[data-open=true] .rig-piece {visibility:visible}
+.rig-stage:not([data-separated=true]) .rig-points:not(:focus-within) {opacity:0;pointer-events:none}
+.rig-stage:not([data-separated=true]) .rig-points button {pointer-events:none}
+.rig-points {transition:opacity .18s var(--ease-out)}
+.rig-points button {
+  position:absolute;transform:translate(-50%,-50%);
+  display:grid;place-items:center;
+  pointer-events:auto;
+  width:44px;height:44px;
+  border-radius:50%;
+  color:white;
+}
+.rig-points button::before {
+  content:"";position:absolute;inset:8px;border:1px solid #e2dfff;
+  border-radius:50%;background:#151131ec;box-shadow:0 0 0 5px #b7a3ff40,0 0 24px #9078ff;
+}
+.rig-points button:is([aria-expanded=true],:hover)::before {background:#ede9ff}
+.rig-points button:is([aria-expanded=true],:hover) {color:#0e081d}
+.rig-points button svg {position:relative}
+[data-agency-motion=on] .rig-points button::before {animation:point-in .26s .2s var(--ease-spring) backwards}
+@keyframes point-in {from{transform:scale(.3);opacity:0}}
+.rig-controls {grid-row:2;position:relative;height:48px;display:grid;place-items:center;width:100%;z-index:2}
+.rig-trigger {
+  min-height:44px;
+  display:inline-flex;align-items:center;justify-content:center;gap:10px;
+  font-weight:650;font-size:.875rem;letter-spacing:.005em;
+  background:#11101dd9;border:1px solid #ccc3ff61;border-radius:100px;
+  padding:0 19px;
+  transition:background var(--press-time),border-color var(--press-time);
+}
+.rig-trigger svg {color:#c9b2ff;transition:transform var(--move-time) var(--ease-spring)}
+.rig-trigger:hover,.rig-trigger[aria-expanded=true] {background:#292145;border-color:#c9b2ff}
+.rig-trigger:active svg {transform:rotate(-24deg) scale(.82)}
+.rig-note {position:absolute;bottom:106%;width:min(100%,370px);background:#141320fa;border:1px solid #65597e;
+  font-size:.85rem;line-height:1.55;padding:12px 16px;border-radius:12px;pointer-events:none;text-align:left}
+.rig-note strong {color:#cebeff;margin-right:.3em}
+.parts-guide {
+  display:grid;
+  grid-template-columns:1.05fr 1fr;
+  gap:6%;
+  align-items:center;
+  padding-block:clamp(30px,5vw,80px);
+}
+.parts-guide dl {margin-top:24px}
+.parts-guide dl div {padding:14px 0;border-top:1px solid var(--studio-line)}
+.parts-guide dt {font-weight:700;margin-bottom:4px}
+.parts-guide dd,.parts-guide figcaption {color:var(--studio-muted);line-height:1.6}
+.parts-guide figure {min-width:0;overflow:clip;border-radius:18px;border:1px solid var(--studio-line);background:#0c0c13;text-align:center;padding:12px 6% 24px}
+.parts-guide .rig-stage {max-width:470px;margin:auto}
+.parts-guide figcaption {font-size:.8rem;margin:16px auto 0}
+@media(max-width:760px){.parts-guide {grid-template-columns:1fr;gap:12px}}

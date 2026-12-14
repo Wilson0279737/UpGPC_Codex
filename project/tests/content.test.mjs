@@ -183,3 +183,23 @@ test('service page slugs remain safe and unique for generated links and files',(
   const duplicate=structuredClone(services);duplicate.pages[1].slug=duplicate.pages[0].slug;
   assert.ok(servicesProblems(duplicate).some(error=>error.includes('unique')));
 });
+
+test('hardware search accepts reordered terms and common spacing on current and sold PCs', () => {
+  const listing = { ...pc, gpu: 'RTX 4070 SUPER', cpu: 'Intel Core i7-14700F', ram: '32 GB DDR5' };
+  const sold = { ...listing, status: 'sold' };
+  const options = { query: '32GB  4070super i714700F' };
+  assert.deepEqual(searchProducts([sold, listing], options), [listing]);
+  assert.deepEqual(searchSoldProducts([sold, listing], options), [sold]);
+  assert.deepEqual(searchProducts([listing], { query: 'RTX4070 64GB' }), []);
+  assert.deepEqual(searchProducts([listing], { query: 'superintel' }), []);
+});
+
+test('shopping categories use listing copy and leave unmarked systems in All PCs', () => {
+  const gaming = { ...pc, title: 'Gaming PC' };
+  const workstation = { ...pc, description: 'Everyday desktop' };
+  const unmarked = { ...pc, title: 'Desktop', description: 'Visit Upgrade Gaming PCs.' };
+  const catalog = [gaming, workstation, unmarked, { ...gaming, status: 'sold' }];
+  assert.deepEqual(searchProducts(catalog, { type: 'gaming' }), [gaming]);
+  assert.deepEqual(searchProducts(catalog, { type: 'everyday' }), [workstation]);
+  assert.equal(searchProducts(catalog).length, 3);
+});

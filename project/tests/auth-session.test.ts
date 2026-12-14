@@ -195,7 +195,8 @@ test('profile transport fresh-reads before PUT and never mixes cookies with capt
   const methods: string[] = [];
   const transport = createProfileTransport({ origin: () => 'https://example.test', readSessionCookie: () => 'test-session-a', fetch: async (url, options) => {
     assert.equal(url, 'https://example.test/.netlify/identity/user'); assert.equal(options?.credentials, 'omit'); assert.equal(new Headers(options?.headers).get('Authorization'), 'Bearer test-session-a');
-    methods.push(options?.method!);
+    assert.ok(options?.method);
+    methods.push(options.method);
     if (options?.method === 'GET') return Response.json(rawProfile());
     written = JSON.parse(String(options?.body)); return Response.json({ ...rawProfile(), user_metadata: written!.data });
   } });

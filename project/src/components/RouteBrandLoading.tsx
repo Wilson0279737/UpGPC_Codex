@@ -1,7 +1,6 @@
 import { Component, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import ResponsiveImage from './ui/ResponsiveImage';
-import { useShopMotion } from './ShopEffects';
+import { useShopMotion } from './experience/useExperienceMotion';
 /** The branded fallback only exists during a genuine Suspense wait. No minimum duration. */
 export function RouteBrandLoading({ message }: { message: string }) {
   const [show, setShow] = useState(false);
@@ -12,12 +11,7 @@ export function RouteBrandLoading({ message }: { message: string }) {
   }, []);
   return <div className="route-brand-loading">
     {show && motion?.enabled && <div className="route-brand-art" aria-hidden="true">
-      <div className="brand-halo"/>
-      <svg className="brand-circuit" viewBox="0 0 360 190" fill="none" aria-hidden="true">
-        <g className="brand-circuit-base" stroke="currentColor" strokeWidth="1"><path d="M0 25H53L82 54H125M0 165H53L82 136H125M360 25H307L278 54H235M360 165H307L278 136H235"/><circle cx="180" cy="95" r="85" strokeDasharray="2 6"/></g>
-        <g className="brand-circuit-live" stroke="currentColor" strokeWidth="2"><path pathLength="1" d="M0 25H53L82 54H125"/><path pathLength="1" d="M0 165H53L82 136H125"/><path pathLength="1" d="M360 25H307L278 54H235"/><path pathLength="1" d="M360 165H307L278 136H235"/></g>
-      </svg>
-      <div className="brand-plate"><div className="brand-plate-inner"><ResponsiveImage src="/ChatGPT Image Jun 9, 2025, 12_57_49 PM.png" alt="" sizes="290px" className="brand-logo" loading="eager"/><span className="brand-light-sweep"/></div></div>
+      <span/>
     </div>}
     <p className="route-brand-status" role="status">{show ? message : <span className="sr-only">{message}</span>}</p>
   </div>;

@@ -156,10 +156,11 @@ assert.match(pages.get('/').body,/data-agency-motion="off"/,'Static HTML starts 
 assert.doesNotMatch(pages.get('/').body,/>Explore<\/a>/,'No centralized effects menu.');
 console.log('Contextual effects, buyer guide, inquiry and comparison HTML verified.');
 
-assert.match(pages.get('/').body,/class="home-logo-image"/,'The original logo appears in static homepage HTML.');
 assert.match(pages.get('/visit').body,/hero-storefront-dusk-/,'The visit photo uses an upright responsive asset.');
 
-assert.match(pages.get('/').body,/id="brand-intro"[^>]*hidden/,'The startup reveal is hidden without JS.');
+assert.doesNotMatch(pages.get("/").body, /id="brand-intro"|Enter the Machine/);
+assert.match(pages.get("/").body, /class="rig-stage"/);
+assert.match(pages.get("/").body, /src="\/rig\/assembled.webp"/);
 assert.doesNotMatch(pages.get('/').body,/data-machine-(?:active|progress|scene)|class="machine-status/,'No scroll timeline or stage labels.');
 assert.doesNotMatch(pages.get('/products').body,/id="brand-intro"/,'Product browsing has no startup overlay.');
 assert.doesNotMatch(pages.get('/account').body,/id="brand-intro"/,'Account callbacks have no startup overlay.');

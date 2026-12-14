@@ -10,7 +10,8 @@ import './components/brand-loading.css';
 
 const app = (
   <StrictMode>
-    <BrowserRouter>
+    {/* URL-backed search inputs must commit each keystroke synchronously. */}
+    <BrowserRouter useTransitions={false}>
       <AuthProvider><App /></AuthProvider>
     </BrowserRouter>
   </StrictMode>

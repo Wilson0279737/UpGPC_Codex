@@ -1,36 +1,27 @@
-/** Pure, reversible scroll choreography. No timers, playback state or scroll interception. */
-export const clamp01 = (value: number) => Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
-export const smooth = (value: number, start: number, end: number) => {
-  const t = clamp01((value - start) / (end - start));
-  return t * t * (3 - 2 * t);
-};
-export function machineProgress(top: number, anchor: number, distance: number) {
-  return clamp01((anchor - top) / Math.max(1, distance));
+/** Anchors and offsets are fractions of the original square scene, independent
+ * of transparent texture trimming. Draw order follows the camera, back to front. */
+export const layers = [
+  { id: 'frame', x: 0.13, y: 0.025, tilt: 0, delay: 0.25 },
+  { id: 'board', x: -0.095, y: -0.068, tilt: -3, delay: 0.22 },
+  { id: 'ram0', x: 0.036, y: -0.115, tilt: 7, delay: 0.15 },
+  { id: 'ram1', x: 0.081, y: -0.143, tilt: 7, delay: 0.12 },
+  { id: 'cooler', x: -0.38, y: -0.155, tilt: -9, delay: 0.14 },
+  { id: 'gpu', x: -0.22, y: 0.195, tilt: -7, delay: 0.092 },
+  { id: 'roof', x: 0.095, y: -0.238, tilt: 1, delay: 0.045 },
+  { id: 'intake', x: 0.32, y: -0.026, tilt: 3, delay: 0.06 },
+  { id: 'glass', x: -0.444, y: 0.061, tilt: -6, delay: 0 },
+] as const;
+
+export const clamp01 = (value: number) => (Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0);
+export function scrollAmount(distance: number, width: number) {
+  const u = clamp01((distance - 6) / Math.min(137, Math.max(112, width * 0.24)));
+  return u * u * (3 - 2 * u);
 }
-export function sampleMachine(value: number) {
-  const p = clamp01(value);
-  const ignition = smooth(p, .03, .30);
-  const power = smooth(p, .22, .56);
-  const portal = smooth(p, .56, .94);
-  const departure = smooth(p, .57, .82);
-  const sweep = smooth(p, .21, .59);
-  const scene = p < .06 ? 'standby' : p < .32 ? 'ignition' : p < .57 ? 'power' : p < .94 ? 'showroom' : 'inventory';
-  return {
-    p, scene, ignition, power, portal, departure,
-    logoOpacity: 1 - departure,
-    logoScale: 1 + .06 * power + .12 * departure,
-    logoBrightness: .99 + .30 * power,
-    hardwareOpacity: .31 + .46 * power,
-    hardwareScale: 1 + .085 * p,
-    haloOpacity: .39 + .46 * ignition,
-    traceOffset: 1 - ignition,
-    traceOpacity: (.38 + .62 * ignition) * (1 - .75 * departure),
-    sweepX: -120 + 265 * sweep,
-    sweepOpacity: Math.sin(Math.PI * sweep) * .62,
-    portalX: 48 * (1 - portal),
-    portalY: 43 * (1 - portal),
-    shopOpacity: smooth(p, .56, .69),
-    captionOpacity: smooth(p, .94, .99),
-    shopScale: 1.12 - .12 * portal,
-  };
+export function pose(layer: (typeof layers)[number], amount: number) {
+  const t = clamp01((amount - layer.delay) / (1 - layer.delay));
+  return { x: layer.x * t, y: layer.y * t, tilt: layer.tilt * t };
+}
+export function ease(current: number, goal: number, elapsed: number) {
+  const value = current + (goal - current) * (1 - Math.exp(-Math.min(50, elapsed) / 102));
+  return Math.abs(goal - value) < 0.001 ? goal : value;
 }

@@ -30,7 +30,7 @@
   },
   "home": {
     "title": "Play before you pay.",
-    "description": "Test out gaming PCs in-store, ask anything, and get real value from real people right here in Swartz Creek.",
+    "description": "Try gaming PCs in our showroom, build a custom setup, or bring in your computer for repairs and upgrades.",
     "image": "/optimized/home-hero.jpg",
     "imageAlt": "A close look at a gaming PC with RGB lighting in the Upgrade Gaming PCs showroom"
   },
@@ -40,8 +40,8 @@
     "body": "Whether you are shopping for your first gaming setup, replacing a broken system, or planning a smarter upgrade path, the goal stays the same: clear answers, hands-on testing, and local support after the sale."
   },
   "contact": {
-    "title": "Reach the shop without hunting for details",
-    "description": "Call, email, or stop by the showroom to ask about repairs, trade-ins, available systems, or anything else you want to talk through before you make a decision."
+    "title": "Talk to the shop",
+    "description": "Call or email to check a listing, ask about repairs, or plan a visit to try a gaming PC in Swartz Creek."
   },
   "inventory": {
     "title": "Available PCs",

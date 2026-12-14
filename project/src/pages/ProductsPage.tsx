@@ -1,4 +1,5 @@
 import { ArrowDown } from 'lucide-react';
+import { siteContent } from '../config/site';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { soldInventory } from '../config/inventory';
@@ -27,11 +28,16 @@ export default function ProductsPage() {
     // when only current-stock search, budget, or sorting changes.
     if (newArchiveAnchor || newSoldSelection || changedSoldFilters) setArchiveOpen(true);
   }, [location.hash, selectedSoldId, soldFiltersKey, hasSoldFilters]);
-  return <>
-    <section className="studio-page-intro studio-container">
-      <span className="studio-eyebrow">The showroom, online</span>
-      <div className="shop-intro-row"><div><h1>Find your next PC.</h1><p>Explore the specs. Find your fit. Try it in our Swartz Creek showroom before you decide.</p></div><a className="shop-archive-link" href="#sold-pcs" onClick={() => setArchiveOpen(true)}>View sold PCs<ArrowDown size={17} aria-hidden="true" /></a></div>
-    </section>
+  return <div className="catalog-page">
+    <header className="studio-page-intro studio-container catalog-intro">
+      <div className="shop-intro-row">
+        <h1 id="inventory-title">{siteContent.inventory.title}</h1>
+        {soldInventory.length > 0 && <a className="shop-archive-link" href="#sold-pcs" onClick={() => setArchiveOpen(true)}>
+          View sold PCs <ArrowDown size={16} aria-hidden="true" />
+        </a>}
+      </div>
+      <p>{siteContent.inventory.description}</p>
+    </header>
     <ProductInventory />
     <div className="studio-container"><BuyerGuide compact /></div>
     {soldInventory.length > 0 && <div className="studio-archive-wrap studio-container">
@@ -40,5 +46,5 @@ export default function ProductsPage() {
         {archiveOpen && <Suspense fallback={<p role="status" className="agency-small">Opening previously sold PCs…</p>}><SoldProductInventory /></Suspense>}
       </details>
     </div>}
-  </>;
+  </div>;
 }

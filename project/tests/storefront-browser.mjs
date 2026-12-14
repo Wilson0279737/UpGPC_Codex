@@ -1,232 +1,657 @@
 import assert from 'node:assert/strict';
-import { chromium, firefox, webkit } from 'playwright';
-import { AxeBuilder } from '@axe-core/playwright';
 import { spawn } from 'node:child_process';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
+import { chromium, firefox, webkit } from 'playwright';
+import { AxeBuilder } from '@axe-core/playwright';
 
-const origin='http://127.0.0.1:4173';
-const catalog=JSON.parse(await readFile('src/content/catalog.generated.json','utf8'));
-const sold=JSON.parse(await readFile('src/content/sold.generated.json','utf8'));
-const services=JSON.parse(await readFile('src/content/services.json','utf8'));
-const server=spawn(process.execPath,['scripts/preview.mjs','--host','127.0.0.1','--port','4173'],{stdio:['ignore','inherit','inherit']});
-const results=[];
-await mkdir('qa-results',{recursive:true});
-let passed=0,failed=0;
-async function check(name,fn){
- try {await fn();passed++;results.push({name,status:'PASS'});console.log('PASS '+name);}
- catch(e){failed++;results.push({name,status:'FAIL',error:String(e)});console.error('FAIL '+name+': '+String(e));}
-}
-const wait=async(fn,label,ms=7000)=>{
- const deadline=Date.now()+ms;while(Date.now()<deadline){if(await fn())return;await new Promise(r=>setTimeout(r,100));}throw Error('Timed out: '+label);
-};
-const allPaths=['/','/products','/services','/about','/contact','/visit','/policies','/experience',...services.pages.map(s=>'/services/'+s.slug),...catalog.map(p=>'/products/'+p.id)];
-const basicPaths=['/','/products','/services/repairs','/about','/visit','/experience',...(catalog[0]?['/products/'+catalog[0].id]:[])];
-async function contextFor(browser,options={}){
- const ctx=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:'no-preference',...options});
- // This QA never contacts real payment, identity, maps or social-media services.
- await ctx.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
- await ctx.addInitScript(()=>{
-  window.__qaMetrics={lcp:0,cls:0};
-  try{
-   new PerformanceObserver(list=>{for(const e of list.getEntries())window.__qaMetrics.lcp=e.startTime;}).observe({type:'largest-contentful-paint',buffered:true});
-   new PerformanceObserver(list=>{for(const e of list.getEntries())if(!e.hadRecentInput)window.__qaMetrics.cls+=e.value;}).observe({type:'layout-shift',buffered:true});
-  }catch{}
- });
- return ctx;
-}
-async function load(page,path,hydrate=true,expected=200){
- const response=await page.goto(new URL(path,origin).href,{waitUntil:'domcontentloaded'});
- await page.locator('#brand-intro:not([hidden])').waitFor({state:'hidden',timeout:3000});
- assert.equal(response.status(),expected);
- await page.locator('main h1').first().waitFor({state:'visible'});
- if(hydrate&&await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)===false){
-  // Explicitly wait for client boot rather than clicking prerendered but inert markup.
-  await page.locator('[data-agency-motion="on"]').waitFor({state:'attached'});
- }
-}
-async function noOverflow(page){
- const size=await page.evaluate(()=>({viewport:innerWidth,html:document.documentElement.scrollWidth,body:document.body.scrollWidth}));
- assert.ok(Math.max(size.html,size.body)<=size.viewport+1,JSON.stringify(size));
-}
-async function activeImages(page){
- // Check currently visible loaded images; lazy images are checked on their feature paths.
- const missing=await page.locator('img').evaluateAll(imgs=>imgs.filter(i=>i.complete&&i.naturalWidth===0&&i.getClientRects().length&&i.currentSrc.startsWith(location.origin)).map(i=>i.currentSrc));
- assert.deepEqual(missing,[]);
-}
-async function countSelected(page,n){
- await wait(async()=>await page.locator('#compare-pcs [role=status]').textContent().then(t=>t.includes(n+' of 3 selected')),'comparison count '+n);
-}
-let chromiumBrowser;
-try{
- await wait(async()=>{try{return (await fetch(origin)).ok}catch{return false}},'static preview startup',15000);
- chromiumBrowser=await chromium.launch({headless:true});
- const ctx=await contextFor(chromiumBrowser);
- const page=await ctx.newPage();page.setDefaultTimeout(8000);
- const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&/hydration|Minified React error|uncaught/i.test(m.text()))errors.push(m.text())});
- for(const path of allPaths) await check('HTTP and main heading '+path,async()=>{await load(page,path);assert.equal(await page.locator('main h1').count(),1);await activeImages(page);});
- await check('unknown route returns HTTP 404',async()=>{await load(page,'/qa-no-such-page',true,404);});
- for(const width of [320,375,390,430,768,1024,1440,1920]){
-  await page.setViewportSize({width,height:900});
-  for(const path of basicPaths)await check('Responsive '+width+'px '+path,async()=>{await load(page,path);await noOverflow(page);});
-  if([320,390,1440].includes(width)){await load(page,'/');await page.screenshot({path:'qa-results/home-'+width+'.png',fullPage:true,animations:'disabled'});}
- }
- await check('Fullscreen startup logo reveal, reload and immediate dismissal',async()=>{
-  const cx=await contextFor(chromiumBrowser,{viewport:{width:1440,height:900}});
-  try{
-   const p=await cx.newPage();
-   await p.goto(origin+'/',{waitUntil:'domcontentloaded'});
-   const intro=p.locator('#brand-intro:not([hidden])');
-   await intro.waitFor({state:'visible'});
-   await wait(()=>intro.locator('.brand-logo').evaluate(i=>i.complete&&i.naturalWidth>0),'startup logo');
-   const bounds=await intro.evaluate(el=>{const r=el.getBoundingClientRect(),logo=el.querySelector('.brand-logo').getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,vw:innerWidth,vh:innerHeight,logoVisible:logo.left>=0&&logo.right<=innerWidth&&logo.top>=0&&logo.bottom<=innerHeight};});
-   assert.ok(bounds.x===0&&bounds.y===0&&bounds.w===bounds.vw&&bounds.h===bounds.vh&&bounds.logoVisible,JSON.stringify(bounds));
-   assert.equal((await intro.innerText()).trim(),'');
-   await p.waitForTimeout(230);await p.screenshot({path:'qa-results/brand-startup-desktop.png',animations:'allow'});
-   await intro.waitFor({state:'hidden',timeout:2200});await p.locator('.machine-primary').waitFor();
-   await p.screenshot({path:'qa-results/brand-home-desktop.png',animations:'disabled'});
-   await p.reload({waitUntil:'domcontentloaded'});await intro.waitFor({state:'visible'});
-   await p.keyboard.press('Escape');await intro.waitFor({state:'hidden',timeout:1000});
-   await p.setViewportSize({width:390,height:844});
-   await p.reload({waitUntil:'domcontentloaded'});await intro.waitFor({state:'visible'});
-   await wait(()=>intro.locator('.brand-logo').evaluate(i=>i.complete&&i.naturalWidth>0),'mobile startup logo');
-   assert.ok(await intro.locator('.brand-logo').evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight;}));
-   await p.waitForTimeout(230);await p.screenshot({path:'qa-results/brand-startup-mobile.png',animations:'allow'});
-   await intro.waitFor({state:'hidden',timeout:2200});await noOverflow(p);
-   await p.screenshot({path:'qa-results/brand-home-mobile.png',animations:'disabled'});
-   await p.reload({waitUntil:'domcontentloaded'});await intro.waitFor({state:'visible'});
-   await p.mouse.click(30,100);await intro.waitFor({state:'hidden',timeout:1000});
-   await p.reload({waitUntil:'domcontentloaded'});await intro.waitFor({state:'visible'});
-   await p.mouse.wheel(0,140);await intro.waitFor({state:'hidden',timeout:1000});
-  }finally{await cx.close();}
- });
- await check('Homepage normal scroll and instant navigation do not replay intro',async()=>{
-  await page.setViewportSize({width:390,height:844});await load(page,'/');
-  assert.equal(await page.locator('.home-machine-stage').evaluate(el=>getComputedStyle(el).position),'relative');
-  assert.equal(await page.locator('.machine-status,[data-machine-progress]').count(),0);
-  assert.equal(await page.locator('main h1').innerText(),'Play before you pay.');
-  await page.locator('.machine-showroom-photo img').scrollIntoViewIfNeeded();
-  await wait(()=>page.locator('.machine-showroom-photo img').evaluate(i=>i.complete&&i.naturalWidth>0),'showroom photo loaded');
-  await noOverflow(page);await page.evaluate(()=>scrollTo(0,0));
-  await page.locator('.machine-primary').click();await page.waitForURL('**/products');
-  assert.equal(await page.locator('#brand-intro,.route-brand-art').count(),0);
-  await page.goBack();await page.locator('.machine-primary').waitFor();
-  assert.equal(await page.locator('#brand-intro,.route-brand-art').count(),0);
- });
- await check('Delayed route uses branded fallback only while genuinely pending',async()=>{
-  const cx=await contextFor(chromiumBrowser,{viewport:{width:390,height:844}});
+// Exercise the built HTML and real 404s, not the Vite development fallback.
+// CI installs the isolated Playwright and axe dependencies in verify.yml.
+const port = process.env.QA_PORT || '4173';
+const origin = 'http://127.0.0.1:' + port;
+const output = process.env.QA_OUTPUT || 'qa-results';
+const read = async name => JSON.parse(await readFile('src/content/' + name + '.json', 'utf8'));
+const catalog = await read('catalog.generated');
+const sold = await read('sold.generated');
+const services = await read('services');
+const { business, home } = await read('site');
+const paths = [
+  '/', '/products', '/services', '/about', '/contact', '/visit', '/policies', '/experience',
+  ...services.pages.map(s => '/services/' + s.slug),
+  ...catalog.map(p => '/products/' + p.id),
+];
+const samples = [
+  '/', '/products', '/services', '/services/repairs', '/about', '/visit', '/contact', '/experience',
+  ...(catalog[0] ? ['/products/' + catalog[0].id] : []),
+];
+const mobile = { width: 390, height: 844 };
+const desktop = { width: 1440, height: 900 };
+const results = [];
+const failures = new Set();
+const links = new Set();
+const ids = new Map();
+await mkdir(output, { recursive: true });
+const server = spawn(process.execPath, ['scripts/preview.mjs', '--host', '127.0.0.1', '--port', port],
+  { stdio: ['ignore','inherit','inherit'] });
+
+async function check(name, test) {
   try {
-   const p=await cx.newPage();await load(p,'/');
-   await p.route(/\/assets\/ExperiencePage-[^/]+\.js$/,async route=>{await new Promise(resolve=>setTimeout(resolve,1000));await route.continue();});
-   await p.locator('.machine-quick-links a[href="/experience"]').click();
-   await p.locator('.route-brand-art').waitFor({state:'visible',timeout:3000});
-   await p.screenshot({path:'qa-results/brand-real-route-loading.png',animations:'allow'});
-   await p.locator('.route-brand-loading').waitFor({state:'hidden',timeout:4000});
-   await p.locator('#exploded-view').waitFor();
-   assert.equal(await p.locator('#brand-intro,.route-brand-art').count(),0);
-   await p.goBack();await p.locator('.machine-primary').waitFor();
-   await p.locator('.machine-quick-links a[href="/experience"]').click();
-   await p.locator('#exploded-view').waitFor();
-   assert.equal(await p.locator('.route-brand-art').count(),0);
-  }finally{await cx.close();}
- });
- await check('Failed lazy route offers a recovery path instead of an endless loader',async()=>{
-  const cx=await contextFor(chromiumBrowser);
-  try{
-   const p=await cx.newPage();await load(p,'/');
-   await p.route(/\/assets\/ExperiencePage-[^/]+\.js$/,route=>route.abort('failed'));
-   await p.locator('.machine-quick-links a[href="/experience"]').click();
-   await p.getByRole('heading',{name:'This page couldn’t open.'}).waitFor({timeout:6000});
-   await p.getByRole('button',{name:'Reload page'}).waitFor();
-   assert.equal(await p.locator('.route-brand-loading').count(),0);
-   await p.locator('.route-load-error').getByRole('link',{name:'Shop PCs'}).click();await p.waitForURL('**/products');
-  }finally{await cx.close();}
- });
- await check('Homepage keyboard shopping and repair navigation',async()=>{
-  await page.setViewportSize({width:390,height:844});await load(page,'/');
-  await page.locator('#main-content').focus();await page.keyboard.press('Tab');
-  assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('href')),'/products');
-  await page.keyboard.press('Enter');await page.waitForURL('**/products');
-  await load(page,'/');await page.locator('.machine-secondary').focus();await page.keyboard.press('Enter');await page.waitForURL('**/services');
- });
- await check('Mobile simulated slow network and CPU: actual logo and functional links',async()=>{
-  const slow=await contextFor(chromiumBrowser,{viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});
-  try{
-   const sp=await slow.newPage();sp.setDefaultTimeout(20000);
-   const cdp=await slow.newCDPSession(sp);
-   await cdp.send('Network.enable');
-   await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:120,downloadThroughput:312500,uploadThroughput:93750,connectionType:'cellular4g'});
-   await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
-   await load(sp,'/');
-   await wait(()=>sp.locator('.home-logo-image').evaluate(i=>i.complete&&i.naturalWidth>0),'throttled logo',20000);
-   await sp.locator('.machine-primary').waitFor({state:'visible'});await noOverflow(sp);
-   await sp.waitForLoadState('load');
-   await sp.waitForTimeout(500);
-   console.log('MACHINE THROTTLED LAB '+JSON.stringify(await sp.evaluate(()=>({...window.__qaMetrics,navigationMs:Math.round(performance.getEntriesByType('navigation')[0].duration)}))));
-   await sp.evaluate(()=>scrollTo(0,55));
-   assert.equal(await sp.locator('#brand-intro').count(),0);await noOverflow(sp);
-   await sp.screenshot({path:'qa-results/machine-throttled-mobile.png',animations:'disabled'});
-  }finally{await slow.close();}
- });
- await check('Visit photographs use upright assets at both widths',async()=>{
-  for(const width of [390,1440]){
-   await page.setViewportSize({width,height:900});await load(page,'/visit');
-   const mainPhoto=page.locator('.discovery-visit-photo');
-   await wait(()=>mainPhoto.evaluate(i=>i.complete&&i.naturalWidth>0),'upright visit photo loaded');
-   assert.match(await mainPhoto.evaluate(i=>i.currentSrc),/hero-storefront-dusk-/);
-   assert.ok(await mainPhoto.evaluate(i=>i.naturalHeight>i.naturalWidth));
-   await page.getByRole('button',{name:'At the storefront'}).click();
-   const scene=page.locator('#infinite-zoom img');await scene.scrollIntoViewIfNeeded();
-   await wait(()=>scene.evaluate(i=>i.complete&&i.naturalWidth>0),'upright scene loaded');
-   assert.match(await scene.evaluate(i=>i.currentSrc),/hero-storefront-dusk-/);
-   assert.ok(await scene.evaluate(i=>i.naturalHeight>i.naturalWidth));
-   await scene.screenshot({path:'qa-results/visit-upright-'+width+'.png'});
-   await noOverflow(page);
+    await test();
+    results.push({ name, status: 'PASS' });
+    console.log('PASS', name);
+  } catch (e) {
+    results.push({ name, status: 'FAIL', error: String(e) });
+    console.error('FAIL', name, String(e));
   }
- });
- await page.setViewportSize({width:390,height:844});
- await check('Touch-size menu and keyboard dismiss',async()=>{await load(page,'/');const menu=page.getByRole('button',{name:'Open navigation'});await menu.click();await page.locator('#mobile-navigation').waitFor({state:'visible'});await page.keyboard.press('Escape');await page.locator('#mobile-navigation').waitFor({state:'hidden'});await menu.click();await page.locator('#mobile-navigation').getByRole('link',{name:'Shop PCs'}).click();await page.waitForURL('**/products');await noOverflow(page);});
- if(catalog.length)await check('Search, filter, comparison, quick view and Back',async()=>{
-  await load(page,'/products');
-  const toggles=page.locator('.compare-toggle');
-  const n=Math.min(2,catalog.length);
-  for(let i=0;i<n;i++)await toggles.nth(i).click();
-  await countSelected(page,n);await noOverflow(page);
-  const selectedUrl=page.url();assert.ok(new URL(selectedUrl).searchParams.getAll('compare').length===n);
-  await page.screenshot({path:'qa-results/compare-mobile.png',fullPage:true,animations:'disabled'});
-  await page.locator('.inventory-toolbar input[type=search]').fill('qa-never-a-real-product-5731');
-  await page.getByText('No PCs match these filters.').waitFor();
-  await countSelected(page,n);
-  await page.getByRole('button',{name:'Show all current PCs'}).click();
-  await countSelected(page,n);
-  await page.getByRole('button',{name:/Quick view:/}).first().click();await page.getByRole('dialog').waitFor({state:'visible'});
-  await page.keyboard.press('Escape');await page.getByRole('dialog').waitFor({state:'hidden'});
-  await page.locator('.pc-card').first().getByRole('link',{name:'Explore this PC'}).click();
-  await page.waitForURL('**/products/*');await page.goBack();await countSelected(page,n);
-  await page.getByRole('button',{name:'Clear comparison'}).click();await countSelected(page,0);
-  await load(page,'/products?budget=500');assert.equal(await page.locator('.inventory-sort select').first().inputValue(),'500');
-  await load(page,selectedUrl);await countSelected(page,n);
- });
- if(sold.length)await check('Lazy archive and legacy modal link',async()=>{await load(page,'/products');await page.locator('#sold-pcs summary').click();await page.getByRole('searchbox',{name:'Search sold PCs'}).waitFor();assert.ok(await page.locator('.sold-card').count()>0);await page.getByRole('searchbox',{name:'Search sold PCs'}).fill('qa-never-a-real-archive-product');await page.getByText('No sold PCs match these filters.').waitFor();await page.getByRole('button',{name:'Show all sold PCs'}).click();await page.locator('.sold-card').first().waitFor();await noOverflow(page);await page.getByRole('button',{name:'Next',exact:true}).click();await page.getByText(/Page 2 of/).waitFor();await page.getByRole('button',{name:'Previous',exact:true}).click();await page.getByText(/Page 1 of/).waitFor();await page.screenshot({path:'qa-results/archive-mobile.png',fullPage:true,animations:'disabled'});await load(page,'/products?pc='+encodeURIComponent(sold[0].id));await page.getByRole('dialog').waitFor({state:'visible'});await page.getByRole('button',{name:'Close PC details'}).click();await page.getByRole('dialog').waitFor({state:'hidden'});});
- await check('Repair inquiry safely encodes text without sending',async()=>{await load(page,'/services/repairs');await page.locator('#repair-topic').selectOption({label:'No display'});await page.locator('#repair-model').fill('Test PC');await page.locator('#repair-details').fill('Screen black & #1? <test>');const href=await page.getByRole('link',{name:'Open email draft ↗'}).getAttribute('href');const u=new URL(href);assert.equal(u.protocol,'mailto:');assert.ok(u.searchParams.get('body').includes('Screen black & #1? <test>'));await page.locator('#repair-inquiry summary').click();assert.ok((await page.locator('#repair-inquiry pre').textContent()).includes('Test PC'));await noOverflow(page);});
- await check('Photo slider, particle opt-in and pause persistence',async()=>{await load(page,'/about');const range=page.getByRole('slider');await range.focus();await range.press('ArrowRight');assert.equal(await range.inputValue(),'51');await page.getByRole('button',{name:'Explore this photo in motion'}).click();await page.locator('#particle-portrait canvas').waitFor();await page.getByRole('button',{name:'Play point motion'}).waitFor();await page.getByRole('button',{name:'Pause decorative motion'}).click();await page.locator('[data-agency-motion="off"]').waitFor();await page.reload({waitUntil:'domcontentloaded'});await page.getByRole('button',{name:'Enable decorative motion'}).waitFor();await page.getByRole('button',{name:'Enable decorative motion'}).click();await page.locator('[data-agency-motion="on"]').waitFor();});
- await check('Showroom views and parts diagram',async()=>{await load(page,'/visit');await page.getByRole('button',{name:'A closer look at a build'}).click();assert.equal(await page.getByRole('button',{name:'A closer look at a build'}).getAttribute('aria-pressed'),'true');await page.getByRole('button',{name:'At the storefront'}).click();await page.locator('#infinite-zoom img').scrollIntoViewIfNeeded();await wait(()=>page.locator('#infinite-zoom img').evaluate(i=>i.complete&&i.naturalWidth>0),'showroom photo loaded');await load(page,'/experience');await page.getByRole('button',{name:'Separate the parts'}).click();await page.locator('.agency-parts-visual.is-expanded').waitFor();await noOverflow(page);});
- if(catalog[0]?.image)await check('Product photo inspect and restore',async()=>{await load(page,'/products/'+catalog[0].id);await page.getByRole('button',{name:'Inspect photo detail'}).click();await page.locator('.agency-inspect.is-inspecting').waitFor();await page.getByRole('button',{name:'Show whole photo'}).click();assert.equal(await page.locator('.agency-inspect.is-inspecting').count(),0);if(await page.getByRole('button',{name:'Discover pixel effect'}).count()){await page.getByRole('button',{name:'Discover pixel effect'}).click();await page.locator('.agency-inspect canvas').waitFor();await page.getByRole('button',{name:'Return to original photo'}).click();}await noOverflow(page);});
- for(const path of ['/','/products','/services/repairs','/about','/visit','/experience']){
-  await check('Axe scan '+path,async()=>{await load(page,path);const report=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']).analyze();const violations=report.violations.map(v=>({id:v.id,impact:v.impact,targets:v.nodes.map(n=>n.target)}));console.log('AXE '+path+' '+JSON.stringify(violations));await writeFile('qa-results/axe-'+(path==='/'?'home':path.slice(1).replaceAll('/','-'))+'.json',JSON.stringify(report,null,2));assert.equal(violations.length,0,JSON.stringify(violations));});
- }
- await page.setViewportSize({width:1440,height:900});
- for(const path of ['/','/products','/experience'])await check('Local lab timing '+path,async()=>{await load(page,path);await page.waitForLoadState('load');await page.waitForTimeout(500);const metrics=await page.evaluate(()=>({...(window.__qaMetrics||{}),navigationMs:Math.round(performance.getEntriesByType('navigation')[0].duration)}));console.log('LOCAL LAB '+path+' '+JSON.stringify(metrics));});
- await check('No uncaught JS/hydration errors',async()=>assert.deepEqual(errors,[]));
- await ctx.close();
- const reduced=await contextFor(chromiumBrowser,{reducedMotion:'reduce',viewport:{width:320,height:740},hasTouch:true,isMobile:true});
- const rp=await reduced.newPage();
- await check('Reduced motion and touch alternatives',async()=>{await load(rp,'/',false);await rp.getByText('Motion reduced by device').waitFor();assert.equal(await rp.locator('#brand-intro').count(),0);assert.equal(await rp.locator('.home-logo-sign').evaluate(el=>getComputedStyle(el).animationName),'none');await rp.evaluate(()=>scrollTo(0,180));assert.equal(await rp.locator('[data-machine-progress]').count(),0);await load(rp,'/about',false);await rp.getByText('Motion reduced by device').waitFor();assert.equal(await rp.getByRole('button',{name:'Explore this photo in motion'}).count(),0);await load(rp,'/experience',false);await rp.getByRole('button',{name:'Separate the parts'}).click();await rp.locator('.agency-parts-visual.is-expanded').waitFor();await noOverflow(rp);});
- await reduced.close();
- const nojs=await contextFor(chromiumBrowser,{javaScriptEnabled:false});const np=await nojs.newPage();
- for(const path of ['/','/products','/experience','/services/repairs'])await check('Readable without JS '+path,async()=>{await load(np,path,false);assert.ok((await np.locator('main').innerText()).length>100);assert.equal(await np.locator('#brand-intro:not([hidden])').count(),0);});
- await nojs.close();
- for(const [name,engine] of [['Firefox',firefox],['WebKit',webkit]]){
-  let b;await check(name+' smoke',async()=>{b=await engine.launch({headless:true});const cx=await contextFor(b,{viewport:{width:390,height:844}});const p=await cx.newPage();await load(p,'/products');await noOverflow(p);if(catalog.length){await p.locator('.compare-toggle').first().click();await countSelected(p,1);}await load(p,'/experience');await p.getByRole('button',{name:'Separate the parts'}).click();await p.locator('.agency-parts-visual.is-expanded').waitFor();await cx.close();});await b?.close();
- }
-}finally{await chromiumBrowser?.close();server.kill();await writeFile('qa-results/results.json',JSON.stringify({passed,failed,results},null,2));console.log('BROWSER SUMMARY '+JSON.stringify({passed,failed}));}
-if(failed)process.exitCode=1;
+}
+async function wait(predicate, label, ms = 8000) {
+  const deadline = Date.now() + ms;
+  while (Date.now() < deadline) {
+    if (await predicate()) return;
+    await new Promise(resolve => setTimeout(resolve, 75));
+  }
+  throw new Error('Timed out: ' + label);
+}
+const button = (page, name) => page.getByRole('button', { name, exact: true });
+const shot = (page, name, fullPage = false) => page.screenshot({
+  path: output + '/' + name + '.png', fullPage, animations: 'disabled'
+});
+async function contextFor(browser, options = {}, monitor = true) {
+  const ctx = await browser.newContext({ viewport: desktop, reducedMotion: 'no-preference', ...options });
+  ctx.setDefaultTimeout(9000);
+  // Never send test requests to real accounts, maps, social networks or email services.
+  await ctx.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin === origin) return route.continue();
+    if (url.href === business.mapEmbedUrl) return route.fulfill({ contentType: 'text/html', body: '<p>Map fixture</p>' });
+    return route.abort();
+  });
+  if (monitor) {
+    ctx.on('page', page => {
+      page.on('pageerror', e => failures.add(page.url() + ' ' + e.message));
+      page.on('console', message => {
+        if (message.type() !== 'error') return;
+        if (/404/.test(message.text()) && page.url().endsWith('/qa-no-such-page')) return;
+        failures.add(page.url() + ' ' + message.text());
+      });
+    });
+    ctx.on('response', response => {
+      if (response.status() < 400 || response.url() === origin + '/qa-no-such-page') return;
+      failures.add(response.status() + ' ' + response.url());
+    });
+    ctx.on('requestfailed', request => {
+      if (!request.url().startsWith(origin + '/')) return;
+      const error = request.failure()?.errorText || 'unknown error';
+      // Browser navigation and responsive image source selection may cancel pending downloads.
+      if (!/aborted|cancelled|canceled|NS_BINDING_ABORTED|WebKitErrorDomain:102/i.test(error)) failures.add(error + ' ' + request.url());
+    });
+  }
+  await ctx.addInitScript(() => {
+    window.__qaMetrics = { lcp: 0, cls: 0 };
+    const observe = (type, callback) => {
+      if (PerformanceObserver.supportedEntryTypes.includes(type)) {
+        new PerformanceObserver(list => list.getEntries().forEach(callback)).observe({ type, buffered: true });
+      }
+    };
+    observe('largest-contentful-paint', e => { window.__qaMetrics.lcp = e.startTime; });
+    observe('layout-shift', e => { if (!e.hadRecentInput) window.__qaMetrics.cls += e.value; });
+  });
+  return ctx;
+}
+async function load(page, path, hydrate = true, expected = 200) {
+  const response = await page.goto(new URL(path, origin).href, { waitUntil: 'domcontentloaded' });
+  assert.equal(response.status(), expected);
+  await page.locator('main h1').first().waitFor();
+  if (!hydrate) return;
+  // Wait for hydrated controls, including when system motion is already off.
+  if (await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+    await page.getByText('Motion reduced by device').waitFor();
+  } else {
+    await page.locator('[data-agency-motion="on"]').waitFor({ state: 'attached' });
+  }
+}
+async function noOverflow(page) {
+  await page.evaluate(() => document.fonts.ready);
+  const size = await page.evaluate(() => ({
+    viewport: innerWidth, html: document.documentElement.scrollWidth, body: document.body.scrollWidth,
+  }));
+  assert.ok(Math.max(size.html, size.body) <= size.viewport + 1, JSON.stringify(size));
+}
+async function decoded(locator) {
+  await locator.scrollIntoViewIfNeeded();
+  await wait(() => locator.evaluate(img => img.complete && img.naturalWidth > 0), 'image decoded');
+}
+async function countSelected(page, count) {
+  await wait(async () => (await page.locator('#compare-pcs [role=status]').textContent()).includes(count + ' of 3 selected'),
+    'comparison count ' + count);
+}
+async function loadedLinks(page, path) {
+  const data = await page.evaluate(() => ({
+    links: Array.from(document.links, link => link.href),
+    ids: Array.from(document.querySelectorAll('[id]'), el => el.id),
+    unsafe: Array.from(document.querySelectorAll('a[target="_blank"]'))
+      .filter(link => !link.relList.contains('noopener') && !link.relList.contains('noreferrer')).map(link => link.href),
+    missing: Array.from(document.images).filter(i => i.complete && !i.naturalWidth && i.currentSrc.startsWith(location.origin)).map(i => i.currentSrc),
+  }));
+  assert.deepEqual(data.unsafe, []);
+  assert.deepEqual(data.missing, []);
+  for (const href of data.links) if (new URL(href).origin === origin) links.add(href);
+  ids.set(path, new Set(data.ids));
+}
+async function keyboardMenu(page) {
+  const menu = button(page, 'Open navigation');
+  const sheet = page.locator('#mobile-navigation');
+  const bounds = await menu.boundingBox();
+  assert.ok(bounds.width >= 44 && bounds.height >= 44);
+  await menu.click();
+  await sheet.waitFor();
+  await page.keyboard.press('Tab');
+  assert.ok(await sheet.evaluate(el => el.contains(document.activeElement)));
+  await page.keyboard.press('Escape');
+  await sheet.waitFor({ state: 'hidden' });
+  assert.ok(await menu.evaluate(el => el === document.activeElement));
+  await menu.click();
+  await sheet.getByRole('link', { name: 'Shop PCs', exact: true }).click();
+  await page.waitForURL('**/products');
+  await noOverflow(page);
+}
+async function hero(page, touch = false) {
+  await load(page, '/');
+  assert.equal(await page.locator('#brand-intro,.machine-status,.route-brand-loading').count(), 0);
+  assert.equal((await page.locator('#home-title').innerText()).replace(/\s+/g, ' ').trim().toLowerCase(), home.title.toLowerCase());
+  assert.equal(await page.locator('.hero-shop').getAttribute('href'), '/products');
+  assert.equal(await page.locator('.hero-service').getAttribute('href'), '/services');
+  await page.locator('.rig-stage').waitFor();
+  const explode = button(page, 'Explode PC');
+  const assemble = button(page, 'Reassemble PC');
+  if (touch) await explode.tap();
+  else await explode.press('Enter');
+  await assemble.waitFor();
+  await noOverflow(page);
+  if (touch) await assemble.tap();
+  else await assemble.press('Space');
+  await explode.waitFor();
+}
+async function timing(page, path, label) {
+  await load(page, path);
+  await page.waitForLoadState('load');
+  await page.waitForTimeout(600);
+  const metrics = await page.evaluate(() => ({
+    ...window.__qaMetrics, navigationMs: Math.round(performance.getEntriesByType('navigation')[0].duration),
+  }));
+  console.log(label, path, JSON.stringify(metrics));
+}
+
+let browser;
+try {
+  await wait(async () => { try { return (await fetch(origin)).ok; } catch { return false; } }, 'static server', 15000);
+  browser = await chromium.launch({ headless: true });
+  const ctx = await contextFor(browser);
+  const page = await ctx.newPage();
+  for (const path of paths) await check('HTTP, heading and links ' + path, async () => {
+    await load(page, path);
+    assert.equal(await page.locator('main h1').count(), 1);
+    await loadedLinks(page, path);
+  });
+  await check('Internal destinations and anchor targets', async () => {
+    const unknown = new Set();
+    for (const href of links) {
+      const { pathname, hash } = new URL(href);
+      if (!ids.has(pathname)) unknown.add(pathname);
+      if (hash && ids.has(pathname)) assert.ok(ids.get(pathname).has(decodeURIComponent(hash.slice(1))), href);
+    }
+    for (const path of unknown) assert.equal((await fetch(origin + path, { method: 'HEAD', redirect: 'manual' })).status, 200, path);
+    console.log('LOCAL LINKS', links.size);
+  });
+  await check('Missing route returns HTTP 404', () => load(page, '/qa-no-such-page', true, 404));
+  for (const [width, height] of [[320,568],[375,667],[390,844],[430,932],[768,1024],[844,390],[1024,768],[1366,768],[1440,900],[1920,1080],[2560,1080]]) {
+    await page.setViewportSize({ width, height });
+    for (const path of samples) await check('Responsive ' + width + '×' + height + ' ' + path, async () => {
+      await load(page, path);
+      await noOverflow(page);
+      if (path === '/' && [320,390,768,1440,2560].includes(width)) await shot(page, 'home-' + width, true);
+    });
+  }
+
+  await page.setViewportSize(desktop);
+  await check('Keyboard exploded view, reload and immediate store access', async () => {
+    await hero(page);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('.hero-shop').press('Enter');
+    await page.waitForURL('**/products');
+    await page.goBack();
+    await page.locator('.hero-service').press('Enter');
+    await page.waitForURL('**/services');
+    assert.equal(await page.locator('#brand-intro').count(), 0);
+  });
+  await check('Natural scroll separates and restores the complete PC, keyboard discloses parts', async () => {
+    await load(page, '/');
+    await wait(() => page.locator('.rig-piece img').evaluateAll(images =>
+      images.length === 9 && images.every(img => img.complete && img.naturalWidth)), 'component textures');
+    await page.evaluate(() => scrollTo({ top: 155, behavior: 'instant' }));
+    await page.locator('.rig-stage[data-separated=true]').waitFor();
+    const roof = await page.locator('img[src="/rig/roof.webp"]').boundingBox();
+    const nav = await page.locator('.masthead').boundingBox();
+    assert.ok(roof.y >= nav.y + nav.height - 1, 'roof under header at full separation');
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+    await page.locator('.rig-plane[data-open=false]').waitFor();
+    await button(page, 'Explode PC').press('Enter');
+    await page.locator('.rig-stage[data-separated=true]').waitFor();
+    await page.keyboard.press('Tab');
+    const cooling = button(page, 'Liquid cooling');
+    assert.ok(await cooling.evaluate(el => el === document.activeElement));
+    await page.keyboard.press('Enter');
+    await page.locator('.rig-note').waitFor();
+    await page.keyboard.press('Escape');
+    assert.equal(await cooling.getAttribute('aria-expanded'), 'false');
+    await page.keyboard.press('Escape');
+    assert.ok(await button(page, 'Explode PC').evaluate(el => document.activeElement === el));
+  });
+  await check('A missing optional texture leaves the poster and shopping route usable', async () => {
+    const isolated = await contextFor(browser, {}, false);
+    try {
+      await isolated.route('**/rig/gpu.webp', r => r.abort());
+      const p = await isolated.newPage();
+      await load(p, '/');
+      await p.getByText('Illustrative build', { exact: true }).waitFor();
+      await decoded(p.locator('.rig-poster img'));
+      assert.ok(await p.locator('.rig-poster img').isVisible());
+      assert.equal(await p.locator('.rig-piece').count(), 0);
+      await p.locator('.hero-shop').click();
+      await p.waitForURL('**/products');
+    } finally { await isolated.close(); }
+  });
+  await check('Desktop category menu, focus return and filtered navigation', async () => {
+    await load(page, '/');
+    const menu = button(page, 'Shop PCs menu');
+    await menu.press('ArrowDown');
+    const gaming = page.locator('.mast-nav').getByRole('link', { name: 'Gaming PCs', exact: true });
+    await wait(() => gaming.evaluate(el => document.activeElement === el), 'menu focus');
+    await page.keyboard.press('Escape');
+    assert.equal(await menu.getAttribute('aria-expanded'), 'false');
+    assert.ok(await menu.evaluate(el => document.activeElement === el));
+    await menu.click();
+    await gaming.click();
+    await page.waitForURL('**/products?type=gaming#inventory');
+    if (catalog.length) await page.locator('.inventory-types button[aria-pressed=true]').filter({ hasText: /Gaming/i }).waitFor();
+    await page.goBack();
+    await page.locator('.hero-shop').waitFor();
+  });
+
+  // Delay and then fail only the guide chunk. Both cases start in a fresh cache.
+  for (const fail of [false, true]) await check(fail ? 'Lazy route failure and recovery' : 'Loading only while route pending', async () => {
+    const isolated = await contextFor(browser, { viewport: mobile }, !fail);
+    try {
+      const p = await isolated.newPage();
+      await load(p, '/');
+      await p.route(/\/assets\/ExperiencePage-[^/]+\.js$/, async route => {
+        if (fail) return route.abort('failed');
+        await new Promise(resolve => setTimeout(resolve, 1200));
+        return route.continue();
+      });
+      const link = p.locator('main a[href="/experience"]').first();
+      await link.click();
+      if (fail) {
+        await p.getByRole('heading', { name: 'This page couldn’t open.' }).waitFor();
+        await button(p, 'Reload page').waitFor();
+        await p.locator('.route-load-error').getByRole('link', { name: 'Shop PCs' }).click();
+        await p.waitForURL('**/products');
+      } else {
+        await p.locator('.route-brand-loading').waitFor({ state: 'visible', timeout: 3000 });
+        await shot(p, 'guide-loading');
+        await p.locator('#exploded-view').waitFor();
+        await p.goBack();
+        await link.click();
+        await p.locator('#exploded-view').waitFor();
+      }
+      assert.equal(await p.locator('#brand-intro,.route-brand-loading').count(), 0);
+    } finally { await isolated.close(); }
+  });
+
+  await check('Throttled mobile CPU and network, scroll, direct shopping', async () => {
+    const slow = await contextFor(browser, { viewport: mobile, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+    try {
+      const p = await slow.newPage();
+      p.setDefaultTimeout(25000);
+      const cdp = await slow.newCDPSession(p);
+      await cdp.send('Network.enable');
+      await cdp.send('Network.emulateNetworkConditions', {
+        offline: false, latency: 120, downloadThroughput: 312500, uploadThroughput: 93750, connectionType: 'cellular4g',
+      });
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+      await timing(p, '/', 'THROTTLED LAB');
+      await noOverflow(p);
+      await shot(p, 'throttled-mobile');
+      await p.evaluate(() => scrollTo(0, 170));
+      await wait(() => p.evaluate(() => scrollY >= 169), 'native scroll');
+      await p.locator('.hero-shop').tap();
+      await p.waitForURL('**/products');
+    } finally { await slow.close(); }
+  });
+  await page.setViewportSize(mobile);
+  await check('Mobile drawer, keyboard dismissal and shop link', async () => {
+    await load(page, '/');
+    await keyboardMenu(page);
+  });
+
+  if (catalog.length) {
+    await check('Search, category filter, split flap and card spotlight', async () => {
+      await load(page, '/products');
+      const image = page.locator('.pc-image-stage').first();
+      await image.hover();
+      await wait(() => image.evaluate(el => el.hasAttribute('data-spotlight') && !!el.style.getPropertyValue('--light-x')), 'card spotlight');
+      await page.locator('.inventory-types button').nth(1).click();
+      assert.equal(new URL(page.url()).searchParams.get('type'), 'gaming');
+      await page.locator('.inventory-types button').first().click();
+      const search = page.getByRole('searchbox', { name: 'Search current PCs' });
+      await search.pressSequentially('4070super', { delay: 5 });
+      assert.equal(await search.inputValue(), '4070super');
+      assert.equal(new URL(page.url()).searchParams.get('q'), '4070super');
+      await search.fill('qa-no-matching-pc-735');
+      await page.locator('.stock-board .stock-leaves').first().waitFor({ state: 'attached' });
+      await page.getByText('No PCs match these filters.').waitFor();
+      await button(page, 'Show all current PCs').click();
+      await search.fill(catalog[0].title.slice(0, 60));
+      await page.locator('#pc-' + catalog[0].id).waitFor();
+      await button(page, 'Clear PC search').click();
+      assert.equal(await page.locator('.pc-card').count(), catalog.length);
+    });
+
+    await check('Comparison and quick view survive filters, direct link and Back', async () => {
+      await load(page, '/products');
+      const count = Math.min(2, catalog.length);
+      for (let i = 0; i < count; i++) await page.locator('.compare-toggle').nth(i).click();
+      await countSelected(page, count);
+      await noOverflow(page);
+      const selected = page.url();
+      assert.equal(new URL(selected).searchParams.getAll('compare').length, count);
+      await shot(page, 'compare-mobile', true);
+      await page.locator('.inventory-toolbar input[type=search]').fill('qa-never-a-real-product-5731');
+      await page.getByText('No PCs match these filters.').waitFor();
+      await countSelected(page, count);
+      await button(page, 'Show all current PCs').click();
+      await countSelected(page, count);
+      await page.getByRole('button', { name: /Quick view:/ }).first().click();
+      await page.getByRole('dialog').waitFor();
+      await page.keyboard.press('Escape');
+      await page.getByRole('dialog').waitFor({ state: 'hidden' });
+      await page.locator('.pc-card').first().getByRole('link', { name: 'Explore this PC' }).click();
+      await page.waitForURL('**/products/*');
+      await page.goBack();
+      await countSelected(page, count);
+      await button(page, 'Clear comparison').click();
+      await countSelected(page, 0);
+      await load(page, '/products?budget=500');
+      assert.equal(await page.getByRole('combobox', { name: 'Budget' }).inputValue(), '500');
+      assert.equal(await page.locator('.pc-card').count(), catalog.filter(p => typeof p.price === 'number' && p.price <= 500).length);
+      await load(page, selected);
+      await countSelected(page, count);
+    });
+
+    await check('Product contact, Marketplace handoff and optional dither inspection', async () => {
+      const product = catalog[0];
+      await load(page, '/products/' + product.id);
+      const main = page.locator('main');
+      const hrefs = await main.locator('a').evaluateAll(items => items.map(a => a.getAttribute('href')));
+      assert.ok(hrefs.some(href => href.startsWith('tel:')));
+      assert.ok(hrefs.some(href => href.startsWith('mailto:' + business.email)));
+      if (product.marketplaceUrl) assert.ok(hrefs.includes(product.marketplaceUrl));
+      if (product.image) {
+        await button(page, 'Inspect photo detail').click();
+        const detail = page.locator('.agency-inspect.is-inspecting');
+        await detail.waitFor();
+        assert.equal(await detail.locator('a').getAttribute('href'), product.image);
+        if (product.image.startsWith('/')) await detail.locator('canvas').waitFor({ state: 'attached' });
+        await button(page, 'Show whole photo').click();
+        assert.equal(await detail.count(), 0);
+      }
+      await noOverflow(page);
+    });
+
+    await check('Account selection preview and clear without login or write', async () => {
+      await load(page, '/account?save=' + encodeURIComponent(catalog[0].id));
+      const title = page.locator('#selected-pc-title');
+      assert.equal(await title.textContent(), catalog[0].title);
+      assert.equal(await page.locator('main a[href="/admin/"]').count(), 0);
+      await button(page, 'Clear selection').click();
+      await title.waitFor({ state: 'detached' });
+      assert.ok(!new URL(page.url()).searchParams.has('save'));
+      await noOverflow(page);
+    });
+  }
+  if (sold.length) await check('Archive search, pagination, reset and legacy modal link', async () => {
+    await load(page, '/products');
+    await page.locator('#sold-pcs summary').click();
+    const search = page.getByRole('searchbox', { name: 'Search sold PCs' });
+    await search.waitFor();
+    await page.locator('.sold-card').first().waitFor();
+    await search.pressSequentially('windowspc', { delay: 5 });
+    assert.equal(await search.inputValue(), 'windowspc');
+    await search.fill('qa-never-a-real-archive-product');
+    await page.getByText('No sold PCs match these filters.').waitFor();
+    await button(page, 'Show all sold PCs').click();
+    await page.locator('.sold-card').first().waitFor();
+    await noOverflow(page);
+    if (sold.length > await page.locator('.sold-card').count()) {
+      await button(page, 'Next').click();
+      await page.getByText(/Page 2 of/).waitFor();
+      await button(page, 'Previous').click();
+      await page.getByText(/Page 1 of/).waitFor();
+    }
+    await shot(page, 'archive-mobile');
+    await load(page, '/products?pc=' + encodeURIComponent(sold[0].id));
+    await page.getByRole('dialog').waitFor();
+    await button(page, 'Close PC details').click();
+    await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  });
+
+  await check('Owner and practice workspace shells stay separate', async () => {
+    for (const path of ['/admin/', '/admin/demo.html']) {
+      const response = await page.goto(origin + path);
+      assert.equal(response.status(), 200);
+      assert.match(await page.locator('meta[name=robots]').getAttribute('content'), /noindex/);
+      assert.equal(await page.locator('body').getAttribute('data-demo') === 'true', path.endsWith('demo.html'));
+      await page.locator('#open-editor').waitFor();
+    }
+  });
+  await check('Directions, email, telephone and opt-in map match the CMS', async () => {
+    await load(page, '/contact');
+    assert.equal(await page.locator('.contact-directions').getAttribute('href'), business.googleMapsUrl);
+    assert.equal(await page.locator('.contact-methods a[href^="mailto:"]').getAttribute('href'), 'mailto:' + business.email);
+    const tel = await page.locator('.contact-methods a[href^="tel:"]').getAttribute('href');
+    assert.equal(tel.replace(/\D/g, '').slice(-10), business.phone.replace(/\D/g, '').slice(-10));
+    const map = page.locator('main iframe');
+    assert.equal(await map.count(), 0);
+    await button(page, 'Show location map').click();
+    await map.waitFor();
+    assert.equal(await map.getAttribute('src'), business.mapEmbedUrl);
+    await button(page, 'Hide location map').click();
+    await map.waitFor({ state: 'detached' });
+    await page.locator('main a[href="/visit"]').first().click();
+    await page.waitForURL('**/visit');
+    assert.equal(await page.getByRole('link', { name: 'Get directions' }).getAttribute('href'), business.googleMapsUrl);
+  });
+  await check('Service ripple starts and stops', async () => {
+    await load(page, '/services');
+    await decoded(page.locator('.service-art img'));
+    await page.locator('.service-art').click();
+    const canvas = page.locator('.service-art canvas');
+    await canvas.waitFor();
+    await canvas.waitFor({ state: 'hidden' });
+  });
+  await check('Repair inquiry from contact link safely encodes draft without sending', async () => {
+    await load(page, '/contact');
+    await page.locator('main a[href="/services/repairs#repair-inquiry"]').click();
+    await page.locator('#repair-topic').selectOption({ label: 'No display' });
+    await page.locator('#repair-model').fill('Test PC');
+    const details = 'Screen black & #1? <test> + ✓';
+    await page.locator('#repair-details').fill(details);
+    const url = new URL(await page.getByRole('link', { name: /Open email draft/ }).getAttribute('href'));
+    assert.equal(url.protocol, 'mailto:');
+    assert.equal(url.pathname, business.email);
+    assert.ok(url.searchParams.get('body').includes(details));
+    await page.locator('#repair-inquiry summary').click();
+    assert.ok((await page.locator('#repair-inquiry pre').textContent()).includes('Test PC'));
+    await noOverflow(page);
+  });
+  await check('Renovation slider, particle portrait and persistent motion pause', async () => {
+    await load(page, '/about');
+    const slider = page.getByRole('slider');
+    await slider.press('ArrowRight');
+    assert.equal(await slider.inputValue(), '51');
+    await slider.scrollIntoViewIfNeeded();
+    const box = await slider.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * .8, box.y + box.height / 2, { steps: 8 });
+    await page.mouse.up();
+    assert.ok(Number(await slider.inputValue()) > 65);
+    await button(page, 'Explore this photo in motion').click();
+    await page.locator('#particle-portrait canvas').waitFor();
+    await button(page, 'Replay portrait').waitFor();
+    await button(page, 'Pause decorative motion').click();
+    try {
+      await page.locator('[data-agency-motion="off"]').waitFor();
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await button(page, 'Enable decorative motion').waitFor();
+      assert.equal(await page.locator('#particle-portrait canvas').count(), 0);
+      await button(page, 'Enable decorative motion').click();
+      await page.locator('[data-agency-motion="on"]').waitFor();
+    } finally { await page.evaluate(() => localStorage.removeItem('upgrade-showroom-motion')); }
+  });
+  await check('Upright storefront, showroom zoom and detail at both sizes', async () => {
+    for (const width of [390,1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await load(page, '/visit');
+      const photo = page.locator('#infinite-zoom img');
+      await decoded(photo);
+      assert.match(await photo.evaluate(i => i.currentSrc), /hero-storefront-dusk-/);
+      assert.ok(await photo.evaluate(i => i.naturalHeight > i.naturalWidth));
+      for (const name of ['Inside the showroom', 'A closer look at a build', 'At the storefront']) {
+        const view = button(page, name);
+        await view.click();
+        assert.equal(await view.getAttribute('aria-pressed'), 'true');
+        await decoded(photo);
+      }
+      await photo.screenshot({ path: output + '/visit-' + width + '.png', animations: 'disabled' });
+      await noOverflow(page);
+    }
+  });
+  await check('Buying guide parts and expandable answers', async () => {
+    await load(page, '/experience');
+    await page.locator('#exploded-view').waitFor();
+    await page.locator('main details summary').first().click();
+    await page.locator('main details[open] p').first().waitFor();
+    await noOverflow(page);
+  });
+  for (const width of [390,1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of [...samples, '/policies', '/account']) await check('Axe ' + width + ' ' + path, async () => {
+      await load(page, path);
+      await page.evaluate(() => document.fonts.ready);
+      const report = await new AxeBuilder({ page }).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']).analyze();
+      const violations = report.violations.map(v => ({ id: v.id, impact: v.impact, targets: v.nodes.map(n => n.target) }));
+      const label = path === '/' ? 'home' : path.slice(1).replaceAll('/', '-');
+      await writeFile(output + '/axe-' + width + '-' + label + '.json', JSON.stringify(report, null, 2));
+      assert.deepEqual(violations, []);
+    });
+  }
+  for (const path of ['/', '/products', '/experience']) await check('Local timing ' + path, () => timing(page, path, 'LOCAL LAB'));
+  await ctx.close();
+
+  const touch = await contextFor(browser, { viewport: mobile, hasTouch: true, isMobile: true });
+  await check('Horizontal touch scrub and tap on a component', async () => {
+    const p = await touch.newPage();
+    await load(p, '/');
+    await wait(() => p.locator('.rig-piece img').evaluateAll(images =>
+      images.length === 9 && images.every(img => img.complete && img.naturalWidth)), 'mobile textures');
+    const box = await p.locator('.rig-view').boundingBox();
+    const input = await touch.newCDPSession(p);
+    const swipe = (type, fraction) => input.send('Input.dispatchTouchEvent', {
+      type, touchPoints: type === 'touchEnd' ? [] : [{ x: box.x + box.width * fraction, y: box.y + box.height / 2 }]
+    });
+    await swipe('touchStart', .2);
+    for (const x of [.25, .32, .4, .49, .59, .72]) await swipe('touchMove', x);
+    await swipe('touchEnd');
+    await p.locator('.rig-stage[data-separated=true]').waitFor();
+    await button(p, 'Memory').tap();
+    await p.locator('.rig-note').waitFor();
+    await button(p, 'Reassemble PC').tap();
+    await p.locator('.rig-plane[data-open=false]').waitFor();
+    await p.close();
+  });
+  await check('Touch exploded view and menu selection', async () => {
+    const p = await touch.newPage();
+    await hero(p, true);
+    await button(p, 'Open navigation').tap();
+    const sheet = p.locator('#mobile-navigation');
+    await button(sheet, 'Shop PCs menu').tap();
+    await sheet.getByRole('link', { name: 'Everyday PCs' }).tap();
+    await p.waitForURL('**/products?type=everyday#inventory');
+    await noOverflow(p);
+  });
+  await touch.close();
+
+  const reduced = await contextFor(browser, { reducedMotion: 'reduce', viewport: { width: 320, height: 740 }, hasTouch: true, isMobile: true });
+  await check('Device reduced motion and interactive alternatives', async () => {
+    const p = await reduced.newPage();
+    await load(p, '/');
+    await p.locator('.rig-stage').waitFor();
+    await p.evaluate(() => scrollTo(0, 180));
+    assert.equal(await p.locator('#brand-intro,[data-agency-motion=on]').count(), 0);
+    assert.ok(await p.locator('.rig-stage').evaluate(el => el.getAnimations({ subtree: true }).length === 0));
+    assert.equal(await p.locator('.rig-piece').count(), 0);
+    await button(p, 'Explode PC').tap();
+    await p.locator('.rig-stage[data-separated=true]').waitFor();
+    await button(p, 'Graphics card').tap();
+    await p.locator('.rig-note').waitFor();
+    await load(p, '/about');
+    assert.equal(await p.locator('#particle-portrait canvas').count(), 0);
+    await p.getByRole('slider').press('ArrowLeft');
+    assert.equal(await p.getByRole('slider').inputValue(), '49');
+    await load(p, '/visit');
+    await button(p, 'A closer look at a build').tap();
+    await decoded(p.locator('#infinite-zoom img'));
+    await load(p, '/services');
+    assert.equal(await p.locator('.service-art canvas').count(), 0);
+    await noOverflow(p);
+  });
+  await reduced.close();
+  const nojs = await contextFor(browser, { javaScriptEnabled: false, viewport: mobile });
+  const np = await nojs.newPage();
+  for (const path of ['/', '/products', '/experience', '/services/repairs']) await check('Readable without JS ' + path, async () => {
+    await load(np, path, false);
+    assert.ok((await np.locator('main').innerText()).length > 100);
+    assert.equal(await np.locator('#brand-intro').count(), 0);
+    assert.equal(await np.locator('.mast-toggle').getAttribute('href'), '#footer-navigation');
+    await np.locator('#footer-navigation a[href="/products"]').waitFor();
+  });
+  await nojs.close();
+  for (const [name, engine] of [['Firefox', firefox], ['WebKit', webkit]]) {
+    await check(name + ' mobile-width hero, navigation, comparison and guide', async () => {
+      const b = await engine.launch({ headless: true });
+      try {
+        const cx = await contextFor(b, { viewport: mobile });
+        const p = await cx.newPage();
+        await hero(p);
+        await keyboardMenu(p);
+        if (catalog.length) {
+          await p.locator('.compare-toggle').first().click();
+          await countSelected(p, 1);
+        }
+        await load(p, '/experience');
+        await p.locator('#exploded-view').waitFor();
+        await noOverflow(p);
+        await cx.close();
+      } finally { await b.close(); }
+    });
+  }
+  await check('No unhandled JS, hydration, console or local network errors', () => assert.deepEqual([...failures], []));
+} finally {
+  await browser?.close();
+  server.kill();
+  const failed = results.filter(r => r.status === 'FAIL').length;
+  const summary = { passed: results.length - failed, failed };
+  await writeFile(output + '/results.json', JSON.stringify({ ...summary, results }, null, 2));
+  console.log('BROWSER SUMMARY', JSON.stringify(summary));
+  if (failed) process.exitCode = 1;
+}
