@@ -124,7 +124,7 @@ export function getPageSeo(path: string, options: { preview?: boolean } = {}): P
     '/contact': { title: `Contact ${siteConfig.name}`, description: siteContent.contact.description, image: '/optimized/hero-storefront-entry.jpg' },
     '/visit': { title: `Try Gaming PCs in ${siteConfig.city} — Play Before You Pay`, description: `Visit ${siteConfig.name} at ${siteConfig.address}. ${siteConfig.hoursNote}`, image: '/optimized/storefront-interior.jpg' },
     '/policies': { title: 'PC Warranty, Repairs, Trade-ins & Pickup Information', description: `Read the shop’s current warranty, repair, trade-in, pickup and shipping information. ${siteContent.policies.warranty}` },
-    '/experience': { title: 'Explore the Interactive PC Showroom', description: `Explore PC components, the showroom and ten interactive visual experiences from ${siteConfig.name}. Browse real inventory and plan an in-store visit.` },
+    '/experience': { title: 'Gaming PC Buying Guide for First-Time Buyers', description: `Learn how to choose and compare gaming PCs, understand components, and try a PC in person at ${siteConfig.name} in ${siteConfig.city}.` },
     '/account': { title: 'Your Account and Saved PCs', description: 'Sign in to keep your PC shortlist together. Browsing and contacting the shop do not require an account.' },
   };
   const meta = product ? {

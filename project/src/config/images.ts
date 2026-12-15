@@ -67,10 +67,10 @@ export const optimizedImages: Record<string, { src: string; srcSet: string; widt
     "height": 2133
   },
   "/optimized/storefront-entry.jpg": {
-    "src": "/optimized/responsive/storefront-entry-1280.webp",
-    "srcSet": "/optimized/responsive/storefront-entry-320.webp 320w, /optimized/responsive/storefront-entry-640.webp 640w, /optimized/responsive/storefront-entry-960.webp 960w, /optimized/responsive/storefront-entry-1280.webp 1280w",
-    "width": 1400,
-    "height": 1050
+    "src": "/optimized/responsive/hero-storefront-entry-1125.webp",
+    "srcSet": "/optimized/responsive/hero-storefront-entry-320.webp 320w, /optimized/responsive/hero-storefront-entry-640.webp 640w, /optimized/responsive/hero-storefront-entry-960.webp 960w, /optimized/responsive/hero-storefront-entry-1125.webp 1125w",
+    "width": 1125,
+    "height": 1500
   },
   "/optimized/storefront-interior.jpg": {
     "src": "/optimized/responsive/storefront-interior-1280.webp",
@@ -85,10 +85,10 @@ export const optimizedImages: Record<string, { src: string; srcSet: string; widt
     "height": 1467
   },
   "/optimized/storefront-wide.jpg": {
-    "src": "/optimized/responsive/storefront-wide-1280.webp",
-    "srcSet": "/optimized/responsive/storefront-wide-320.webp 320w, /optimized/responsive/storefront-wide-640.webp 640w, /optimized/responsive/storefront-wide-960.webp 960w, /optimized/responsive/storefront-wide-1280.webp 1280w",
-    "width": 1600,
-    "height": 1200
+    "src": "/optimized/responsive/hero-storefront-dusk-1275.webp",
+    "srcSet": "/optimized/responsive/hero-storefront-dusk-320.webp 320w, /optimized/responsive/hero-storefront-dusk-640.webp 640w, /optimized/responsive/hero-storefront-dusk-960.webp 960w, /optimized/responsive/hero-storefront-dusk-1275.webp 1275w",
+    "width": 1275,
+    "height": 1700
   },
   "/ChatGPT Image Jun 9, 2025, 12_57_49 PM.png": {
     "src": "/optimized/responsive/logo-480.webp",

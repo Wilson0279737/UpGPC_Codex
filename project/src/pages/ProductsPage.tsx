@@ -1,9 +1,11 @@
 import { ArrowDown } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { siteContent } from '../config/site';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { soldInventory } from '../config/inventory';
 import ProductInventory from '../components/ProductInventory';
-import SoldProductInventory from '../components/SoldProductInventory';
+import RecentPCs from '../components/RecentPCs';
+const SoldProductInventory = lazy(() => import('../components/SoldProductInventory'));
 import '../components/product-cards.css';
 
 export default function ProductsPage() {
@@ -26,17 +28,23 @@ export default function ProductsPage() {
     // when only current-stock search, budget, or sorting changes.
     if (newArchiveAnchor || newSoldSelection || changedSoldFilters) setArchiveOpen(true);
   }, [location.hash, selectedSoldId, soldFiltersKey, hasSoldFilters]);
-  return <>
-    <section className="studio-page-intro studio-container">
-      <span className="studio-eyebrow">The showroom, online</span>
-      <div className="shop-intro-row"><div><h1>Find your next PC.</h1><p>Explore the specs. Find your fit. Try it in our Swartz Creek showroom before you decide.</p></div><a className="shop-archive-link" href="#sold-pcs" onClick={() => setArchiveOpen(true)}>View sold PCs<ArrowDown size={17} aria-hidden="true" /></a></div>
-    </section>
+  return <div className="catalog-page">
+    <header className="studio-page-intro studio-container catalog-intro">
+      <div className="shop-intro-row">
+        <h1 id="inventory-title">{siteContent.inventory.title}</h1>
+        {soldInventory.length > 0 && <a className="shop-archive-link" href="#sold-pcs" onClick={() => setArchiveOpen(true)}>
+          View sold PCs <ArrowDown size={16} aria-hidden="true" />
+        </a>}
+      </div>
+      <p>{siteContent.inventory.description}</p>
+    </header>
     <ProductInventory />
+    <RecentPCs />
     {soldInventory.length > 0 && <div className="studio-archive-wrap studio-container">
       <details id="sold-pcs" className="studio-archive" open={archiveOpen} onToggle={event => setArchiveOpen(event.currentTarget.open)}>
-        <summary><span><span className="studio-eyebrow">The archive</span><strong>Previously sold PCs</strong><span>Explore {soldInventory.length} sold systems for inspiration. These PCs are no longer available.</span></span><ArrowDown size={22} aria-hidden="true" /></summary>
-        {archiveOpen && <SoldProductInventory />}
+        <summary><span><strong>Previously sold PCs</strong><span>{soldInventory.length} past listings</span></span><ArrowDown size={22} aria-hidden="true" /></summary>
+        {archiveOpen && <Suspense fallback={<p role="status" className="agency-small">Opening previously sold PCs…</p>}><SoldProductInventory /></Suspense>}
       </details>
     </div>}
-  </>;
+  </div>;
 }

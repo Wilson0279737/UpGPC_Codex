@@ -1,5 +1,6 @@
 import { Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { ShopMotionProvider } from './ShopEffects';
 import Footer from './Footer';
 import Header from './Header';
 import SeoManager from './SeoManager';
@@ -24,7 +25,8 @@ const Layout = () => {
 
   useIsomorphicLayoutEffect(() => {
     const changedPage = previousPath.current !== location.pathname;
-    const changedAnchor = previousHash.current !== location.hash;
+    const changedAnchor = previousHash.current !== location.hash ||
+      (navigationType === 'PUSH' && location.state?.focusAnchor === true);
     const saved = positions.current.get(location.key);
     const returnToStart = navigationType !== 'POP' && location.state?.returnToStart === true;
     const frame = requestAnimationFrame(() => {
@@ -34,18 +36,24 @@ const Layout = () => {
       else if (returnToStart) window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
       else if (target && (changedPage || changedAnchor)) target.scrollIntoView();
       else if (changedPage) window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-      if (returnToStart) focusContent(document.getElementById('main-content'));
-      else if (changedPage) focusContent(target || document.getElementById('main-content'));
-      else if (target && changedAnchor && navigationType !== 'POP') focusContent(target);
+      // A deep link may already have opened a modal with its own focus.
+      if (!document.querySelector('dialog[open]')) {
+        if (returnToStart) focusContent(document.getElementById('main-content'));
+        else if (changedPage) focusContent(target || document.getElementById('main-content'));
+        else if (target && changedAnchor && navigationType !== 'POP') focusContent(target);
+      }
       previousPath.current = location.pathname;
       previousHash.current = location.hash;
+      remember();
     });
     const remember = () => {
       positions.current.set(location.key, { left: window.scrollX, top: window.scrollY });
       if (positions.current.size > 100) positions.current.delete(positions.current.keys().next().value as string);
     };
     window.addEventListener('scroll', remember, { passive: true });
-    return () => { remember(); window.removeEventListener('scroll', remember); cancelAnimationFrame(frame); };
+    // Cleanup may already see the new page height. Keep the previous entry's
+    // last scroll event instead of saving a position clamped to the next page.
+    return () => { window.removeEventListener('scroll', remember); cancelAnimationFrame(frame); };
   }, [location.key, location.pathname, location.hash, location.state, navigationType]);
 
   useEffect(() => {
@@ -68,17 +76,18 @@ const Layout = () => {
   }, [location.pathname]);
 
   return (
-    <div className="min-h-screen">
+    <ShopMotionProvider><div className="min-h-screen">
       <a href="#main-content" className="skip-link">Skip to main content</a>
       <SeoManager />
       <Header />
       <main id="main-content" tabIndex={-1} className="relative focus:outline-none">
-        <div key={location.pathname} className="page-shell">
+        <div key={location.pathname} className="page-shell"
+          data-route-enter={navigationType === 'PUSH' && previousPath.current !== location.pathname && !location.hash ? '' : undefined}>
           <Outlet />
         </div>
       </main>
       <Footer />
-    </div>
+    </div></ShopMotionProvider>
   );
 };
 

@@ -1,57 +1,64 @@
-import { ArrowRight, MapPin } from 'lucide-react';
+import { useState, type CSSProperties } from 'react';
+import { ArrowRight, ChevronsLeftRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { siteConfig, siteContent } from '../config/site';
+import { useShopMotion } from '../components/experience/useExperienceMotion';
 import ResponsiveImage from '../components/ui/ResponsiveImage';
+import ParticleLayer from '../components/experience/ParticleLayer';
+import './shop-story.css';
 
-const AboutPage = () => (
-  <div className="studio-page">
-    <div className="studio-wrap">
-      <section className="grid items-start gap-10 pb-14 sm:pb-20 lg:grid-cols-[1.05fr_1fr] lg:gap-16" aria-labelledby="about-title">
-        <div>
-          <p className="studio-kicker">Your local PC shop</p>
-          <h1 id="about-title" className="studio-page-title">{siteContent.about.title}</h1>
-          <p className="studio-lead">{siteContent.about.description}</p>
-          <p className="mt-6 max-w-xl leading-relaxed text-purple-100">{siteContent.about.body}</p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link to="/products" className="studio-button">Explore available PCs<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
-            <Link to="/services" className="studio-button-secondary">Repairs & upgrades</Link>
-          </div>
-        </div>
-        <figure className="overflow-hidden rounded-[1.5rem] border border-purple-300/30 bg-white/10 shadow-xl sm:rounded-3xl">
-          <ResponsiveImage
-            src="/optimized/hero-storefront-dusk.jpg"
-            sizes="(min-width: 1024px) 48vw, 100vw"
-            alt="The Upgrade Gaming PCs storefront in Swartz Creek"
-            className="aspect-[4/3] w-full object-cover"
-            loading="eager"
-          />
-          <figcaption className="flex items-start gap-3 px-5 py-4 text-sm text-purple-100">
-            <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-purple-300" aria-hidden="true" />
-            <span>{siteConfig.streetAddress}<br />{siteConfig.city}, {siteConfig.state} {siteConfig.postalCode}</span>
-          </figcaption>
-        </figure>
-      </section>
+const sizes = '(min-width: 1600px) 750px, (min-width: 900px) 48vw, 92vw';
 
-      <section className="grid gap-8 border-t border-white/15 py-12 sm:py-16 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16" aria-labelledby="people-title">
-        <div>
-          <p className="studio-kicker">People behind the PCs</p>
-          <h2 id="people-title" className="text-3xl font-semibold tracking-tight sm:text-4xl">The people behind the shop</h2>
-          <p className="mt-4 text-sm leading-relaxed text-purple-100">{siteConfig.hoursNote}</p>
-          <Link to="/contact" className="studio-inline-link mt-6">Plan your visit<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
-        </div>
-        <div className="grid grid-cols-2 gap-3 sm:gap-5">
-          <figure className="overflow-hidden rounded-2xl border border-purple-300/25 bg-purple-950/25 p-3 shadow-lg">
-            <ResponsiveImage src="/optimized/about-collage-01.jpg" alt="The people behind Upgrade Gaming PCs together outdoors" sizes="(min-width: 1024px) 28vw, 50vw" className="aspect-[4/3] w-full rounded-xl object-cover" loading="lazy" />
-            <figcaption className="mt-3 text-xs text-purple-100">The people behind the shop.</figcaption>
-          </figure>
-          <figure className="overflow-hidden rounded-2xl border border-purple-300/25 bg-purple-950/25 p-3 shadow-lg">
-            <ResponsiveImage src="/optimized/about-collage-02.jpg" alt="Renovation work while building the Upgrade Gaming PCs shop" sizes="(min-width: 1024px) 28vw, 50vw" className="aspect-[4/3] w-full rounded-xl object-cover" loading="lazy" />
-            <figcaption className="mt-3 text-xs text-purple-100">Building the space, one step at a time.</figcaption>
-          </figure>
-        </div>
-      </section>
+function StoryPortrait() {
+  const motion = useShopMotion();
+  return <figure id="particle-portrait" className="story-frame story-portrait">
+    <ResponsiveImage src="/optimized/about-hero-main.jpg" sizes={sizes}
+      alt="Two people holding the Upgrade Gaming PCs sign outside the shop" fetchPriority="high" />
+    {motion?.enabled && <ParticleLayer mode="portrait" />}
+  </figure>;
+}
+
+function PhotoCompare() {
+  const [value, setValue] = useState(50);
+  return <section className="story-row story-renovation" id="before-after" aria-labelledby="renovation-title">
+    <div>
+      <p className="studio-kicker">Behind the counter</p>
+      <h2 id="renovation-title">From paint rollers to gaming PCs.</h2>
+      <p className="studio-lead">Before the first PC went on display, there were walls to paint.
+        Drag the divider to see the work in progress and the finished showroom.</p>
+      <Link to="/products" className="studio-inline-link">See what’s in stock <ArrowRight size={17} aria-hidden="true" /></Link>
     </div>
-  </div>
-);
+    <div className="story-frame story-compare" style={{ '--split': value + '%' } as CSSProperties}>
+      <div>
+        <ResponsiveImage src="/optimized/storefront-interior.jpg" alt="The completed showroom with PCs, monitors and a workbench" sizes={sizes} loading="lazy" />
+        <span aria-hidden="true" className="story-tag">After</span>
+      </div>
+      <div className="story-before">
+        <ResponsiveImage src="/optimized/about-collage-02.jpg" alt="Working on the walls of the shop during renovations" sizes={sizes} loading="lazy" />
+        <span aria-hidden="true" className="story-tag">Before</span>
+      </div>
+      <span className="story-divider" aria-hidden="true"><ChevronsLeftRight size={22}/></span>
+      <input type="range" min={0} max={100} value={value} onChange={event => setValue(event.currentTarget.valueAsNumber)}
+        aria-label="Compare the renovation with the finished showroom"
+        aria-valuetext={value + '% before, ' + (100 - value) + '% after'} />
+    </div>
+  </section>;
+}
 
-export default AboutPage;
+export default function AboutPage() {
+  return <div className="studio-page studio-wrap shop-story">
+    <section className="story-row" aria-labelledby="about-title">
+      <div>
+        <p className="studio-kicker">Our shop in {siteConfig.city}</p>
+        <h1 id="about-title" className="studio-page-title">{siteContent.about.title}</h1>
+        <p className="studio-lead">{siteContent.about.description}</p>
+        <div className="story-actions">
+          <Link to="/visit" className="studio-button">Plan a visit <ArrowRight size={17} aria-hidden="true" /></Link>
+          <Link to="/contact" className="studio-button-secondary">Talk to us</Link>
+        </div>
+      </div>
+      <StoryPortrait />
+    </section>
+    <PhotoCompare />
+  </div>;
+}

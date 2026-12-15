@@ -1,32 +1,160 @@
-import { ArrowRight, Monitor, Wrench } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, MapPin, Monitor } from 'lucide-react';
+import { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import Hero from '../components/Hero';
-import ActionLink from '../components/ui/ActionLink';
-import { insetPanelClass, sectionEyebrowClass, sectionTitleClass } from '../components/ui/siteStyles';
-import { inventory, formatPcPrice, productPath } from '../config/inventory';
+import { useShopMotion } from '../components/experience/useExperienceMotion';
+import ResponsiveImage from '../components/ui/ResponsiveImage';
+import { inventory, productPath } from '../config/inventory';
 import { siteConfig, siteContent } from '../config/site';
-import { servicePages, servicePath } from '../config/services';
-import '../components/discovery.css';
+import './floor.css';
+import Price from '../components/Price';
+import RecentPCs from '../components/RecentPCs';
+
+function Showroom() {
+  const title = useRef<HTMLHeadingElement>(null);
+  const enabled = useShopMotion()?.enabled;
+  const drop = () => {
+    const el = title.current;
+    if (!enabled || !el || el.getAnimations({ subtree: true }).length) return;
+    el.querySelectorAll('span').forEach((letter, i) => {
+      // Acceleration to the baseline, then two shorter bounces at lower energy.
+      letter.animate(
+        [
+          { transform: 'translateY(0)', easing: 'ease-out' },
+          { transform: 'translateY(-.26em)', offset: 0.17, easing: 'ease-in' },
+          { transform: 'translateY(0)', offset: 0.48, easing: 'ease-out' },
+          { transform: 'translateY(-.105em)', offset: 0.61, easing: 'ease-in' },
+          { transform: 'translateY(0)', offset: 0.76, easing: 'ease-out' },
+          { transform: 'translateY(-.035em)', offset: 0.86, easing: 'ease-in' },
+          { transform: 'translateY(0)' },
+        ],
+        { duration: 610, delay: i * 38 },
+      );
+    });
+  };
+  return (
+    <section
+      className="floor-visit"
+      id="home-showroom"
+      aria-labelledby="showroom-title"
+      onPointerEnter={(e) => {
+        if (e.pointerType === 'mouse') drop();
+      }}
+      onPointerDown={drop}
+      onFocus={drop}
+    >
+      <div className="floor-images">
+        <ResponsiveImage
+          src="/optimized/storefront-interior.jpg"
+          alt="PCs and test stations inside the Swartz Creek showroom"
+          sizes="(min-width: 800px) 42vw, 80vw"
+          decoding="async"
+          loading="lazy"
+        />
+        <ResponsiveImage
+          src={siteContent.home.image}
+          alt={siteContent.home.imageAlt}
+          sizes="(min-width: 800px) 14vw, 28vw"
+          decoding="async"
+          loading="lazy"
+        />
+      </div>
+      <div>
+        <p className="studio-kicker">
+          <MapPin size={17} aria-hidden="true" />
+          {siteConfig.city} showroom
+        </p>
+        <h2 id="showroom-title" ref={title} aria-label="Come play.">
+          Come{' '}
+          <em aria-hidden="true">
+            {[...'play.'].map((letter) => (
+              <span key={letter}>{letter}</span>
+            ))}
+          </em>
+        </h2>
+
+        <address>{siteConfig.address}</address>
+        <p>
+          {siteConfig.hoursSummary}
+        </p>
+        <div className="floor-buttons">
+          <a
+            className="studio-button"
+            href={siteConfig.googleMapsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Get directions <ArrowUpRight size={18} aria-hidden="true" />
+          </a>
+          <a className="studio-button-secondary" href={siteConfig.phoneHref}>
+            {siteConfig.phone}
+          </a>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export default function HomePage() {
-  const featured = [...inventory].sort((a, b) => Number(a.status === 'reserved') - Number(b.status === 'reserved')).slice(0, 3);
-  return <>
-    <Hero />
-    <section id="on-the-floor" className="studio-wrap classic-stock" aria-labelledby="floor-title">
-      <div className="studio-section-heading">
-        <div><p className={sectionEyebrowClass}>In the showroom</p><h2 id="floor-title" className={`${sectionTitleClass} mt-4`}>Explore current PCs</h2></div>
-        <ActionLink to="/products" variant="secondary">Shop all PCs<ArrowRight size={18} aria-hidden="true" /></ActionLink>
+  const featured = [...inventory]
+    .sort((a, b) => Number(a.status === 'reserved') - Number(b.status === 'reserved'))
+    .slice(0, 4);
+  return (
+    <div className="home-page">
+      <Hero />
+      <div className="studio-wrap">
+        <section id="on-the-floor" className="floor-stock" aria-labelledby="floor-title">
+          <div className="floor-top">
+            <h2 id="floor-title">In the shop</h2>
+            <Link className="studio-inline-link" to="/products">
+              Shop all PCs <ArrowRight size={17} aria-hidden="true" />
+            </Link>
+          </div>
+          {featured.length ? (
+            <div className="floor-list">
+              {featured.map((pc) => (
+                <Link key={pc.id} className="floor-item" to={productPath(pc)}>
+                  <div className="floor-photo">
+                    {pc.image ? (
+                      <img
+                        src={pc.image}
+                        alt={pc.imageAlt || pc.title}
+                        width="720"
+                        height="960"
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    ) : (
+                      <Monitor size={54} aria-hidden="true" />
+                    )}
+                  </div>
+                  <div className="floor-info">
+                    <span className="floor-state" data-status={pc.status}>
+                      {pc.status === 'reserved' ? 'Reserved' : 'Available'}
+                    </span>
+                    <h3>{pc.title}</h3>
+                    <p>{[pc.cpu, pc.ram, pc.storage].filter(Boolean).join(' · ')}</p>
+                    <div>
+                      <Price price={pc.price} />
+                      <ArrowRight size={21} aria-label="View PC" />
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <p>
+              {siteContent.inventory.emptyMessage}{' '}
+              <a className="studio-inline-link" href={siteConfig.phoneHref}>
+                Call about stock
+              </a>
+            </p>
+          )}
+          <p className="floor-end">Call to confirm stock and pickup pricing.</p>
+        </section>
+        <Showroom />
       </div>
-      {featured.length ? <div className="studio-featured-grid">{featured.map(pc => <Link key={pc.id} className="studio-featured-pc" to={productPath(pc)}>
-        <div className="studio-featured-photo">{pc.image ? <img src={pc.image} alt={pc.imageAlt || pc.title} width="720" height="960" loading="lazy" decoding="async" /> : <Monitor size={60} aria-hidden="true" />}<span className={`studio-stock-label ${pc.status === 'reserved' ? 'is-reserved' : ''}`}>{pc.status === 'reserved' ? 'Reserved' : 'Available'}</span></div>
-        <div className="studio-featured-copy"><p>{pc.gpu || 'Everyday computing'}</p><h3>{pc.title}</h3><div><strong>{formatPcPrice(pc.price)}</strong><span>View PC<ArrowRight size={16} aria-hidden="true" /></span></div></div>
-      </Link>)}</div> : <div className={insetPanelClass}><h3 className="text-xl font-semibold">Let’s find your next setup.</h3><p className="mt-3 text-purple-100">{siteContent.inventory.emptyMessage}</p><ActionLink href={siteConfig.phoneHref} className="mt-5">Call about current PCs</ActionLink></div>}
-      <p className="studio-fineprint">Prices and availability can change. Contact the shop before making the trip.</p>
-      <div className={`${insetPanelClass} classic-service`}>
-        <div className="flex items-start gap-4"><Wrench className="mt-1 h-6 w-6 shrink-0 text-purple-300" aria-hidden="true" /><div><h2 className="text-xl font-semibold sm:text-2xl">Already have a PC?</h2><p className="mt-2 text-purple-100">Get help with repairs, upgrades, or trading in your current setup.</p></div></div>
-        <ActionLink to="/services" variant="secondary">Explore services<ArrowRight size={18} aria-hidden="true" /></ActionLink>
-      </div>
-      <section className="discovery-panel home-discovery-panel" aria-labelledby="local-help-title"><p className="studio-kicker">Buy · build · repair · trade in</p><h2 id="local-help-title">A real PC shop in {siteConfig.city}.</h2><p>{siteConfig.name} sells gaming PCs, builds custom systems, repairs and upgrades computers, and accepts trade-ins. Visit us at {siteConfig.address} and try a gaming PC before purchasing.</p><div className="discovery-links">{servicePages.map(service => <Link key={service.slug} to={servicePath(service.slug)}>{service.title}</Link>)}</div><div className="discovery-actions"><Link className="discovery-button" to="/experience">Explore the interactive showroom</Link><Link className="discovery-text-link" to="/visit">Hours & directions</Link><Link className="discovery-text-link" to="/policies">Warranty & service information</Link></div></section>
-    </section>
-  </>;
+      <RecentPCs />
+    </div>
+  );
 }

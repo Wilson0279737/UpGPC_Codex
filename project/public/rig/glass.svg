@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 673 852" fill="none">
+  <defs>
+    <linearGradient id="tint" x2=".85" y2="1">
+      <stop stop-color="#a59dff" stop-opacity=".21"/><stop offset=".51" stop-color="#9fc5ff" stop-opacity=".025"/>
+      <stop offset="1" stop-color="#716afa" stop-opacity=".18"/>
+    </linearGradient>
+    <linearGradient id="edge" x2=".67" y2="1">
+      <stop stop-color="#9dbbff"/><stop offset=".42" stop-color="#6157ae"/><stop offset=".87" stop-color="#bdeaff"/><stop offset="1" stop-color="#796cc7"/>
+    </linearGradient>
+    <radialGradient id="stud"><stop stop-color="#080913"/><stop offset=".76" stop-color="#181828"/><stop offset="1" stop-color="#9694bd"/></radialGradient>
+  </defs>
+  <path d="M4 3 668 78 631 848 32 662Z" fill="url(#tint)" stroke="url(#edge)" stroke-width="5"/>
+  <path d="M12 11 661 84 625 838 38 656Z" stroke="#ede8ff" stroke-opacity=".64" stroke-width="1.5"/>
+  <path d="M265 38 367 50 137 685 45 656ZM390 53 408 55 183 698 161 692Z" fill="#c6c2ff" opacity=".095"/>
+  <g fill="url(#stud)">
+    <circle cx="24" cy="25" r="8"/><circle cx="646" cy="102" r="11"/><circle cx="606" cy="814" r="11"/><circle cx="52" cy="641" r="8"/>
+  </g>
+</svg>

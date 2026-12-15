@@ -30,22 +30,22 @@
   },
   "home": {
     "title": "Play before you pay.",
-    "description": "Test out gaming PCs in-store, ask anything, and get real value from real people right here in Swartz Creek.",
+    "description": "Try a gaming PC in our Swartz Creek showroom.",
     "image": "/optimized/home-hero.jpg",
     "imageAlt": "A close look at a gaming PC with RGB lighting in the Upgrade Gaming PCs showroom"
   },
   "about": {
-    "title": "Built around trust, plain answers, and a real storefront",
-    "description": "Upgrade Gaming PCs is designed for people who want to see what they are buying, ask real questions, and work with someone local instead of guessing through listings online.",
+    "title": "Meet the shop.",
+    "description": "We build, repair and sell PCs in Swartz Creek, Michigan.",
     "body": "Whether you are shopping for your first gaming setup, replacing a broken system, or planning a smarter upgrade path, the goal stays the same: clear answers, hands-on testing, and local support after the sale."
   },
   "contact": {
-    "title": "Reach the shop without hunting for details",
-    "description": "Call, email, or stop by the showroom to ask about repairs, trade-ins, available systems, or anything else you want to talk through before you make a decision."
+    "title": "Talk to the shop",
+    "description": "Ask about a PC, a repair or a visit."
   },
   "inventory": {
     "title": "Available PCs",
-    "description": "Explore gaming PCs and everyday desktops. View a PC on Marketplace or call to arrange an in-store test.",
+    "description": "Pick a PC to try in Swartz Creek.",
     "emptyMessage": "Our inventory changes regularly. Contact the shop or browse our Marketplace profile for current systems."
   },
   "policies": {

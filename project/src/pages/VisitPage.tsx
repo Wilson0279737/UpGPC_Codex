@@ -1,10 +1,103 @@
-import { Link } from 'react-router-dom';
-import { siteConfig, siteContent } from '../config/site';
-import { servicePages, servicePath } from '../config/services';
-import BusinessHours from '../components/BusinessHours';
+import { useRef, useState, type CSSProperties } from 'react';
+import { ArrowUpRight, Clock3, Mail, MapPin, Plus, RotateCcw } from 'lucide-react';
+import StoreDirections from '../components/StoreDirections';
+import { siteConfig } from '../config/site';
+import { useShopMotion } from '../components/experience/useExperienceMotion';
 import ResponsiveImage from '../components/ui/ResponsiveImage';
-import '../components/discovery.css';
+import './shop-story.css';
+
+// Focal points refer to the center-cropped 4:3 frames, including on phones.
+const views = [
+  { name: 'At the storefront', label: 'Storefront', action: 'Step inside', src: '/optimized/hero-storefront-dusk.jpg',
+    caption: 'Look for the Upgrade sign on Miller Road.',
+    alt: 'The illuminated Upgrade Gaming PCs storefront on Miller Road', x: 47.5, y: 62 },
+  { name: 'Inside the showroom', label: 'Showroom', action: 'See a build', src: '/optimized/storefront-interior.jpg',
+    caption: 'Try a gaming PC here before you buy.',
+    alt: 'Inside the shop, with the counter and PCs on display', x: 23, y: 34 },
+  { name: 'A closer look at a build', label: 'Build', action: 'Back outside', src: '/optimized/home-hero.jpg',
+    caption: 'Showroom example. Current inventory may differ.',
+    alt: 'Close-up of a graphics card and illuminated cooling system in a showroom PC', x: 47, y: 74 }
+];
+
+function ShowroomViews() {
+  const enabled = useShopMotion()?.enabled;
+  const photo = useRef<HTMLDivElement>(null);
+  const start = useRef<number | null>(null);
+  const [index, setIndex] = useState(0);
+  const [previous, setPrevious] = useState<{ url: string; index: number } | null>(null);
+  const [waiting, setWaiting] = useState(false);
+  const [error, setError] = useState(false);
+  const view = views[index];
+  const origin = previous ? views[previous.index] : view;
+
+  function select(next: number) {
+    if (index === next && !error) return;
+    const current = photo.current?.querySelector('img');
+    if (current?.naturalWidth) setPrevious({ url: current.currentSrc, index });
+    setWaiting(true);
+    setError(false);
+    setIndex(next);
+  }
+
+  return <section id="infinite-zoom" className="story-tour" aria-label="Showroom photo tour">
+    <div ref={photo} className={'story-frame tour-scene' + (waiting ? ' is-waiting' : previous && enabled ? ' is-entering' : '')}
+      style={{ '--gate-x': origin.x + '%', '--gate-y': origin.y + '%' } as CSSProperties}
+      onPointerDown={event => { start.current = event.clientX; }}
+      onPointerCancel={() => { start.current = null; }}
+      onPointerUp={event => {
+        const distance = event.clientX - (start.current ?? event.clientX);
+        start.current = null;
+        if (Math.abs(distance) > 48) select((index + (distance < 0 ? 1 : views.length - 1)) % views.length);
+      }}>
+      {previous && <div className="tour-previous" aria-hidden="true" style={{ backgroundImage: 'url("' + previous.url + '")' }} />}
+      <ResponsiveImage key={view.src} src={view.src} className={index === 0 ? 'discovery-visit-photo' : ''}
+        alt={view.alt} sizes="(min-width: 1600px) 750px, (min-width: 900px) 48vw, 92vw" fetchPriority="high"
+        onLoad={() => { setWaiting(false); if (!enabled) setPrevious(null); }}
+        onAnimationEnd={() => setPrevious(null)}
+        onError={() => {
+          if (previous) setIndex(previous.index);
+          setWaiting(false);
+          setPrevious(null);
+          setError(true);
+        }} draggable={false} />
+      <button className="tour-hotspot" type="button"
+        style={{ left: view.x + '%', top: view.y + '%' }}
+        onClick={() => select((index + 1) % views.length)}
+        onPointerDown={event => event.stopPropagation()}>
+        {index === views.length - 1 ? <RotateCcw size={19} aria-hidden="true" /> : <Plus size={22} aria-hidden="true" />}
+        <span>{view.action}</span>
+      </button>
+    </div>
+    <div className="tour-nav" role="group" aria-label="Choose a showroom photo">
+      {views.map((item, position) => <button key={item.src} type="button" aria-pressed={position === index}
+        aria-label={item.name} onClick={() => select(position)}>{item.label}</button>)}
+    </div>
+    <p className="tour-caption" aria-live="polite">{error ? 'Couldn’t load that photo. Please try again.'
+      : waiting ? 'Opening photo…' : view.caption}</p>
+  </section>;
+}
 
 export default function VisitPage() {
-  return <div className="studio-page studio-wrap discovery-page"><header className="discovery-intro"><p className="studio-kicker">Your local PC shop</p><h1 className="studio-page-title">Play before you pay in {siteConfig.city}.</h1><p className="studio-lead">See a system in person, try it out, and ask questions before choosing your next PC.</p></header><div className="discovery-columns"><div className="discovery-panel"><h2>{siteConfig.name}</h2><address>{siteConfig.streetAddress}<br />{siteConfig.city}, {siteConfig.state} {siteConfig.postalCode}</address><h3>Hours</h3><BusinessHours /><div className="discovery-actions"><a className="discovery-button" href={siteConfig.googleMapsUrl} target="_blank" rel="noopener noreferrer">Get directions</a><a className="discovery-button secondary" href={siteConfig.phoneHref}>Call {siteConfig.phone}</a></div><h3>Plan your visit</h3><p>Check the <Link className="discovery-text-link" to="/products">current inventory</Link>, then contact us about the PC you want to try. Have your budget and favorite games in mind so we can talk through your options.</p><p>{siteContent.policies.pickup}</p><p>{siteContent.policies.shipping}</p></div><ResponsiveImage src="/optimized/storefront-wide.jpg" alt="The Upgrade Gaming PCs storefront in Swartz Creek" className="discovery-visit-photo" sizes="(min-width: 800px) 50vw, 100vw" /></div><section className="discovery-panel"><h2>Bring your questions.</h2><p>Shopping for a PC, dealing with a problem system, or considering an upgrade? We sell gaming PCs, build custom systems, repair and upgrade computers, and accept trade-ins.</p><div className="discovery-links">{servicePages.map(service => <Link key={service.slug} to={servicePath(service.slug)}>{service.title}</Link>)}<Link to="/experience">Explore the interactive showroom</Link></div></section></div>;
+  return <div className="studio-page studio-wrap shop-story">
+    <div className="story-row story-visit">
+      <div>
+        <p className="studio-kicker">Swartz Creek, MI</p>
+        <h1 className="studio-page-title">Visit the shop.</h1>
+        <address>
+          <MapPin size={20} aria-hidden="true" />
+          <div>{siteConfig.streetAddress}<br />{siteConfig.city}, {siteConfig.state} {siteConfig.postalCode}</div>
+        </address>
+        <div className="visit-hours">
+          <Clock3 size={20} aria-hidden="true" />
+          <div>
+            {siteConfig.hoursSummary.split('; ').map(line => <p key={line}>{line}</p>)}
+            <a href={siteConfig.googleMapsUrl} target="_blank" rel="noopener noreferrer">Check hours on Google Maps <ArrowUpRight size={15} aria-hidden="true" /></a>
+          </div>
+        </div>
+        <a className="shop-email" href={siteConfig.emailHref}><Mail size={20} aria-hidden="true" /> {siteConfig.email}</a>
+        <StoreDirections />
+      </div>
+      <ShowroomViews />
+    </div>
+  </div>;
 }

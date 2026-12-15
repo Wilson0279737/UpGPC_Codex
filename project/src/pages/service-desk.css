@@ -1,0 +1,243 @@
+/* A single inquiry, with the longer service descriptions available on demand. */
+.service-desk {
+  color: var(--studio-ink);
+  overflow-wrap: anywhere;
+  max-width: 1280px;
+}
+.desk-columns {
+  display: grid;
+  gap: 0 clamp(2rem, 6vw, 6.5rem);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  grid-template-rows: auto auto 1fr;
+  align-items: start;
+}
+.service-desk :is(h1, h2) {
+  font-family: var(--display);
+  font-weight: 770;
+  line-height: 1.05;
+  letter-spacing: -.047em;
+  text-wrap: balance;
+}
+.service-desk h1 { font-size: clamp(2.25rem, 5vw, 5.1rem) }
+.service-desk h2 { font-size: clamp(1.55rem, 2.5vw, 2.35rem) }
+.service-desk svg { flex-shrink: 0 }
+.desk-label, .contact-line small {
+  display: block;
+  color: var(--studio-accent);
+  font: 650 .75rem/1.5 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  margin-bottom: .75rem;
+}
+.desk-label::before {
+  content: "";
+  display: inline-block;
+  width: .6rem;
+  height: .6rem;
+  border-radius: 50%;
+  background: #ff842c;
+  margin-right: .65rem;
+}
+.desk-copy, .desk-more :is(p, ul, ol) {
+  font-size: clamp(.98rem, 1.2vw, 1.15rem);
+  color: var(--studio-muted);
+  line-height: 1.6;
+  margin-top: 1rem;
+  max-width: 65ch;
+}
+.desk-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  min-height: 44px;
+  color: var(--studio-accent);
+  font-size: .95rem;
+  font-weight: 660;
+  line-height: 1.4;
+  text-align: left;
+}
+.desk-link:is(:hover, :focus-visible), .desk-fold summary:hover, .contact-line:hover {
+  color: #0b468e;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.desk-hero .desk-link, .desk-detail .desk-link:last-child { margin-top: .5rem; font-size: 1.04rem }
+.desk-detail h1 { margin-top: 1rem; font-size: clamp(2.125rem, 4.5vw, 4rem) }
+.service-art {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 2.25;
+  margin-top: 1.25rem;
+  border-radius: 16px;
+  background: var(--studio-surface);
+  -webkit-user-select: none;
+  user-select: none;
+}
+.service-art img { width: 100%; height: 100%; object-fit: cover }
+.service-art canvas { position: absolute; top: 0; left: 0; max-width: none; pointer-events: none }
+.service-inquiry {
+  grid-column: 2;
+  grid-row: 1 / 4;
+  background: var(--studio-surface);
+  border: 1px solid var(--studio-line);
+  border-radius: 21px;
+  padding: clamp(1.1rem, 2.55vw, 2.75rem);
+  min-width: 0;
+  color-scheme: light;
+}
+.service-inquiry h2 { margin-bottom: 1.35rem }
+.service-fields, .desk-picker {
+  display: grid;
+  min-inline-size: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.1rem .9rem;
+}
+.service-fields > * { min-width: 0; grid-column: 1 / -1 }
+.service-fields:has(select) > .desk-field:not(.desk-message) { grid-column: auto }
+.desk-picker { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .45rem }
+.desk-picker label { position: relative; cursor: pointer }
+.desk-picker span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  height: 100%;
+  min-height: 5.3rem;
+  padding: .55rem .15rem;
+  border: 1px solid #b3c6db;
+  color: #274467;
+  background: white;
+  border-radius: 11px;
+  font-size: .825rem;
+  line-height: 1.25;
+  font-weight: 700;
+  text-align: center;
+}
+.desk-picker input:checked + span {
+  border-color: var(--studio-accent);
+  box-shadow: inset 0 0 0 1px var(--studio-accent);
+  background: #e2f1ff;
+  color: #0b4b95;
+}
+.desk-picker input:focus-visible + span { outline: 3px solid var(--studio-accent); outline-offset: 2px }
+.desk-picker label:hover span { border-color: var(--studio-accent) }
+[data-agency-motion=on] .desk-picker span, [data-agency-motion=on] .desk-fold summary svg:last-child {
+  transition: transform var(--move-time) var(--ease-spring), background-color .18s, border-color .18s;
+}
+[data-agency-motion=on] .desk-picker label:active span { transform: scale(.94) }
+
+.desk-field { display: flex; flex-direction: column }
+.desk-field label { font-size: .91rem; font-weight: 680; margin-bottom: .45rem }
+.desk-field label span { font-size: .84rem; font-weight: 480; color: var(--studio-muted) }
+.desk-field :is(input, select, textarea) {
+  margin-top: auto;
+  min-height: 47px;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid #748ca7;
+  border-radius: 9px;
+  background: white;
+  padding: .7rem;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.desk-field textarea { resize: vertical }
+.desk-field :is(input,select,textarea):focus { outline: 2px solid var(--studio-accent); outline-offset: 1px }
+.desk-field ::placeholder { color: #53677f; opacity: 1 }
+.service-fields p, .service-fields [role=status] { color: var(--studio-muted); font-size: .85rem; line-height: 1.5 }
+.desk-field p { margin-top: .45rem }
+#repair-error:empty { margin: 0 }
+#repair-error { color: #a9231a; font-weight: 650 }
+#repair-details[aria-invalid=true] { border-color: #a9231a }
+.desk-fold { border-top: 1px solid var(--studio-line) }
+.desk-fold summary {
+  display: flex;
+  list-style: none;
+  align-items: center;
+  gap: .65rem;
+  min-height: 48px;
+  padding-block: .68rem;
+  color: var(--studio-accent);
+  font-weight: 660;
+  font-size: .95rem;
+}
+.desk-fold summary::-webkit-details-marker { display: none }
+.desk-fold summary svg:last-child { margin-left: auto }
+.desk-fold[open] summary svg:last-child { transform: rotate(180deg) }
+.desk-preview { border-bottom: 1px solid var(--studio-line) }
+.desk-preview a, .contact-location .business-hours a { color: var(--studio-accent); text-decoration: underline }
+.desk-preview pre { margin-top: .55rem; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: .925rem }
+.desk-preview button { margin-right: 1rem }
+.desk-preview button:disabled { color: var(--studio-muted) }
+.desk-send { text-align: center }
+.desk-send .studio-button { width: 100%; min-height: 52px; margin-bottom: .55rem }
+
+.desk-more { margin-top: 1.2rem; border-bottom: 1px solid var(--studio-line) }
+.desk-more summary { color: var(--studio-ink); font-size: 1.025rem; min-height: 56px }
+.desk-more :is(ul, ol) { padding-left: 1.2rem; margin-block: .55rem 1rem }
+.desk-more :is(p, li) { font-size: .95rem }
+.desk-more ul { list-style: disc }
+.desk-more ol { list-style: decimal }
+.desk-more li::marker { color: var(--studio-accent) }
+.desk-more nav { border-top: 1px solid var(--studio-line); padding-block: .6rem }
+.desk-more nav a { display: flex; justify-content: space-between }
+.desk-offers h2 { font-size: 1.24rem; line-height: 1.25; letter-spacing: -.03em }
+.desk-offers section { margin-block: .85rem 1.25rem }
+.desk-bottom { display: flex; gap: 0 1.75rem; flex-wrap: wrap; margin-top: .65rem }
+
+.contact-methods .studio-button { margin-block: 1.5rem }
+.contact-line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: clamp(.625rem, 1vw, 1.1rem);
+  padding-block: clamp(1rem, 1.75vw, 1.6rem);
+  align-items: center;
+  font-size: clamp(.96rem, 1.4vw, 1.25rem);
+  line-height: 1.4;
+  font-weight: 650;
+  border-top: 1px solid var(--studio-line);
+}
+.contact-line svg { color: var(--studio-accent) }
+.contact-line small { margin-bottom: .25rem; font-size: .715rem }
+.contact-location img { width: 100%; aspect-ratio: 2.05; height: auto; object-fit: cover; object-position: center 48%; border-radius: 16px }
+.contact-location .desk-copy { margin-block: 1rem }
+.contact-location .business-hours dl { max-width: none; margin-block: .5rem }
+.contact-location .business-hours dl > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .25rem; color: var(--studio-ink); border-bottom: 1px solid var(--studio-line); padding-block: .5rem }
+.contact-location .business-hours p { color: var(--studio-muted); font-size: .875rem; line-height: 1.5 }
+.contact-location iframe { border: 0; display: block; border-radius: 14px }
+
+@media(max-width: 960px) {
+  .desk-picker { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .desk-picker span { flex-direction: row; min-height: 3rem }
+  .service-fields:has(select) > .desk-field:not(.desk-message) { grid-column: 1 / -1 }
+}
+@media(max-width: 800px) {
+  .desk-columns { grid-template-columns: minmax(0,1fr); gap: .8rem }
+  .service-inquiry { grid-column: auto; grid-row: auto }
+  .desk-hero { display: grid; grid-template-columns: 1fr minmax(96px,31%); gap: 0 1rem; align-items: center }
+  .desk-hero .service-art { grid-column: 2; grid-row: 1 / 3; aspect-ratio: 1; margin: 0; max-height: 140px }
+  .desk-hero .desk-link { font-size: .92rem; margin-top: .15rem }
+  .desk-hero .desk-label { display: none }
+  .service-desk.studio-page { padding-top: calc(var(--mast-height, 64px) + 1rem) }
+  .service-inquiry h2 { margin-bottom: .85rem }
+  .service-fields { row-gap: .7rem }
+  .desk-message textarea { height: 4.5rem }
+  .service-desk .desk-hero h1 { font-size: clamp(1.85rem, 7.4vw, 3.5rem) }
+  .desk-more, .desk-bottom { margin-top: 0 }
+  .contact-location { margin-top: 1rem }
+  .contact-methods .studio-button { width: 100% }
+}
+@media(max-width: 379px) {
+  .desk-picker span { font-size: .785rem; gap: .25rem }
+  .desk-picker svg { width: 16px }
+  .desk-hero { grid-template-columns: 1fr 23%; gap: 0 .35rem }
+}
+@media(forced-colors: active) {
+  .desk-picker input:checked + span { outline: 2px solid Highlight; outline-offset: -4px }
+}
+@media(scripting: none) {
+  .service-fields :is(.desk-picker, .desk-field, .desk-preview), .desk-send p, .contact-location button { display: none }
+}

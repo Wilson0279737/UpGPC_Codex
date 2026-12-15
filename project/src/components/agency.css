@@ -1,0 +1,45 @@
+:root{--agency-muted:#475f7b;--agency-line:#d6e2ef;--agency-accent:#105aad}
+.agency-section{border-top:1px solid var(--agency-line);padding-block:1.65rem;margin-block:2rem;min-width:0}
+.agency-section h2{font-size:clamp(1.5rem,3vw,2.35rem);font-weight:700;letter-spacing:-.035em;line-height:1.15;margin-bottom:.65rem}
+.agency-section h3{font-size:1.1rem;font-weight:700;margin:.5rem 0}
+.agency-section p{line-height:1.65;color:var(--agency-muted);overflow-wrap:anywhere}
+.agency-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:1rem}
+.agency-kicker{color:var(--agency-accent)!important;text-transform:uppercase;letter-spacing:.12em;font-size:.75rem;font-weight:700;margin-bottom:.6rem}
+.agency-small{font-size:.85rem;margin:.65rem 0;color:var(--agency-muted)!important}
+.agency-link{display:inline-flex;gap:8px;align-items:center;min-height:44px;color:#0759ae;font-weight:650;text-decoration:underline;text-underline-offset:4px;max-width:100%;overflow-wrap:anywhere;text-align:left}
+.agency-link:hover{color:var(--studio-ink)}
+.agency-budget,.agency-actions{display:flex;flex-wrap:wrap;gap:.6rem;margin:1rem 0}
+.agency-budget a{display:inline-flex;align-items:center;min-height:44px;border:1px solid #9eb9d6;background:#eaf4ff;padding:.5rem .85rem;border-radius:6px;font-weight:650}
+.agency-budget a:hover{background:#d8ecff}
+.agency-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+.agency-steps>div{border-top:2px solid #008ee5;padding-top:.8rem;min-width:0}
+.agency-steps>div>span{color:var(--agency-accent);font-size:.8rem;font-weight:700}
+.agency-table-scroll{overflow-x:auto;max-width:100%;margin:1rem 0;border:1px solid var(--agency-line)}
+.agency-compare{border-collapse:collapse;width:100%;min-width:480px;background:#ffffff;text-align:left;font-size:.91rem}
+.agency-compare :is(td,th){border-bottom:1px solid var(--agency-line);padding:.65rem;vertical-align:top;overflow-wrap:anywhere;min-width:125px}
+.agency-compare th:first-child{min-width:95px;background:#f3f8ff}
+.agency-compare thead a{font-weight:700;text-decoration:underline}
+.agency-compare thead button{display:flex;font-size:.82rem}
+.compare-toggle{display:flex;align-items:center;justify-content:center;min-height:44px;width:100%;border:1px solid #9eb9d6;border-radius:6px;color:var(--studio-ink);font-weight:650;background:#252235}
+.compare-toggle[aria-pressed=true]{background:#dbeeff;border-color:#0759ae}
+.compare-toggle:disabled{opacity:.65}
+@media(max-width:767px){.agency-steps{grid-template-columns:minmax(0,1fr)}.agency-section{margin-block:1.4rem;padding-block:1.2rem}.agency-actions>a{width:100%}}
+
+/* The effects are contextual, optional and never change product data. */
+.agency-motion-setting{font-size:.78rem;min-height:44px;text-align:left;color:inherit}
+button.agency-motion-setting{text-decoration:underline;text-underline-offset:3px}
+.agency-inspect{position:relative;overflow:hidden;isolation:isolate;min-width:0}
+.agency-inspect a{display:block;overflow:hidden}
+.agency-inspect.is-inspecting a img{transform:scale(1.55);transform-origin:center}
+.agency-inspect.is-inspecting a::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 60px 12px #100b22a0}
+.agency-inspect-button{margin:.65rem 0;max-width:100%;min-height:44px}
+@media(prefers-reduced-motion:reduce){[data-agency-motion] *,[data-agency-motion] *::before,[data-agency-motion] *::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+
+[data-agency-motion] .inventory-search button {min-width:44px;min-height:44px}
+[data-agency-motion] .inventory-filters button {min-height:44px}
+.agency-table-scroll {touch-action:pan-x pan-y;overscroll-behavior-inline:contain}
+.agency-table-scroll:focus-visible {outline:3px solid #0855ab;outline-offset:3px}
+.agency-compare th:first-child {position:sticky;left:0;z-index:1}
+[data-agency-motion=off] :is(.action-link,.interactive-card,.panel-shell,.pc-card,.pc-photo-button img),[data-agency-motion=off] .action-link::after {transition:none!important;animation:none!important;transform:none!important}
+[data-agency-motion=on] .agency-inspect a img{transition:transform .35s var(--ease-out)}
+@media(max-width:767px){.agency-compare{font-size:.81rem}.agency-compare :is(td,th){padding:.5rem}}

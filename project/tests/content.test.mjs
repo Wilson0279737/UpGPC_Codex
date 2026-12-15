@@ -183,3 +183,35 @@ test('service page slugs remain safe and unique for generated links and files',(
   const duplicate=structuredClone(services);duplicate.pages[1].slug=duplicate.pages[0].slug;
   assert.ok(servicesProblems(duplicate).some(error=>error.includes('unique')));
 });
+
+test('hardware search accepts reordered terms and common spacing on current and sold PCs', () => {
+  const listing = { ...pc, gpu: 'RTX 4070 SUPER', cpu: 'Intel Core i7-14700F', ram: '32 GB DDR5' };
+  const sold = { ...listing, status: 'sold' };
+  const options = { query: '32GB  4070super i714700F' };
+  assert.deepEqual(searchProducts([sold, listing], options), [listing]);
+  assert.deepEqual(searchSoldProducts([sold, listing], options), [sold]);
+  assert.deepEqual(searchProducts([listing], { query: 'RTX4070 64GB' }), []);
+  assert.deepEqual(searchProducts([listing], { query: 'superintel' }), []);
+});
+
+test('shopping categories use listing copy and leave unmarked systems in All PCs', () => {
+  const gaming = { ...pc, title: 'Gaming PC' };
+  const workstation = { ...pc, description: 'Everyday desktop' };
+  const unmarked = { ...pc, title: 'Desktop', description: 'Visit Upgrade Gaming PCs.' };
+  const catalog = [gaming, workstation, unmarked, { ...gaming, status: 'sold' }];
+  assert.deepEqual(searchProducts(catalog, { type: 'gaming' }), [gaming]);
+  assert.deepEqual(searchProducts(catalog, { type: 'everyday' }), [workstation]);
+  assert.equal(searchProducts(catalog).length, 3);
+});
+
+test('search accepts a typo in a word but keeps hardware numbers and acronyms exact', () => {
+  const listing = { ...pc, title: 'Gaming desktop', gpu: 'RTX 4070 SUPER', cpu: 'Intel Core i7-14700F', ram: '32 GB DDR5' };
+  const sold = { ...listing, status: 'sold' };
+  for (const query of ['gmaing 4070', '14700f', 'GAMNG i7.14700f', 'desktopp', '32gb gamung', 'RTX-4070/SUPER']) {
+    assert.deepEqual(searchProducts([listing], { query }), [listing]);
+    assert.deepEqual(searchSoldProducts([sold], { query }), [sold]);
+  }
+  for (const query of ['RTX 4080', 'GTX 4070', '14700K', 'gmaing 64gb', '4060super', '4070 ti']) {
+    assert.deepEqual(searchProducts([listing], { query }), []);
+  }
+});

@@ -14,7 +14,7 @@ const hoursSummary = business.openingHours.map(schedule => {
   const contiguous = ordered.every((day,index) => index === 0 || days.indexOf(day) === days.indexOf(ordered[index-1]) + 1);
   const label = ordered.length > 2 && contiguous ? `${ordered[0]}–${ordered[ordered.length-1]}` : ordered.join(', ');
   return `${label}, ${clock(schedule.opens)}–${clock(schedule.closes)}`;
-}).concat(closed.length ? [`${closed.join(', ')} closed`] : []).join('; ') + '.';
+}).concat(closed.length ? [`${closed.join(', ')} closed`] : []).join(' · ') + '.';
 
 export const siteContent = content;
 export const siteConfig = {

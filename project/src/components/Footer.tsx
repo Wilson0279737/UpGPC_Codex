@@ -1,12 +1,39 @@
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUp } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import ResponsiveImage from './ui/ResponsiveImage';
 import { siteConfig } from '../config/site';
-import { usePageNavigation } from '../lib/navigation';
+import { focusContent } from '../lib/navigation';
+import { MotionPreference } from './ShopEffects';
+import { FooterSignature } from './Brand';
+
 export default function Footer() {
-  const navigateToPage = usePageNavigation();
-  return <footer className="studio-footer"><div className="studio-wrap">
-    <div className="studio-footer-top"><div><Link to="/" className="studio-footer-logo" aria-label="Upgrade Gaming PCs home" onClick={event => navigateToPage(event, '/')}><ResponsiveImage src="/ChatGPT Image Jun 9, 2025, 12_57_49 PM.png" alt="Upgrade Gaming PCs" sizes="190px" loading="lazy" /></Link><p>Your local PC shop in Swartz Creek, Michigan.</p></div><nav aria-label="Footer navigation"><Link to="/products" onClick={event => navigateToPage(event, '/products')}>Shop PCs</Link><Link to="/services" onClick={event => navigateToPage(event, '/services')}>Repairs & upgrades</Link><Link to="/experience">Interactive showroom</Link><Link to="/visit">Hours & directions</Link><Link to="/policies">Warranty & service information</Link><Link to="/about" onClick={event => navigateToPage(event, '/about')}>Our shop</Link><Link to="/contact" onClick={event => navigateToPage(event, '/contact')}>Visit & contact</Link></nav><div className="studio-footer-contact"><a href={siteConfig.phoneHref}>{siteConfig.phone}<ArrowUpRight size={16} aria-hidden="true" /></a><a href={siteConfig.googleMapsUrl} target="_blank" rel="noopener noreferrer">{siteConfig.streetAddress}<br />{siteConfig.city}, {siteConfig.state} {siteConfig.postalCode}</a><p>{siteConfig.hoursSummary} {siteConfig.hoursNote}</p></div></div>
-    <div className="studio-footer-bottom"><span>© {new Date().getFullYear()} {siteConfig.name}</span><div><a href={siteConfig.facebookUrl} target="_blank" rel="noopener noreferrer">Facebook ↗</a><a href={siteConfig.marketplaceUrl} target="_blank" rel="noopener noreferrer">Marketplace ↗</a><a href="/admin/">Owner workspace</a></div></div>
-  </div></footer>;
+  return <footer className="shop-footer">
+    <div className="footer-wrap">
+      <div className="footer-bar">
+        <Link className="mast-home" aria-label="Upgrade Gaming PCs home" to="/"><FooterSignature /></Link>
+        <address>
+          <a href={siteConfig.googleMapsUrl} target="_blank" rel="noopener noreferrer">{siteConfig.address}</a>
+          <a href={siteConfig.phoneHref}>{siteConfig.phone}</a>
+        </address>
+        <nav id="footer-navigation" aria-label="Footer navigation">
+          <Link to="/products">Shop PCs</Link>
+          <Link to="/services">Repairs</Link>
+          <Link to="/visit">Visit us</Link>
+          <a href={siteConfig.emailHref}>Email us</a>
+        </nav>
+      </div>
+      <div className="footer-base">
+        <span>© {new Date().getFullYear()} {siteConfig.name}</span>
+        <Link to="/about">Our story</Link>
+        <Link to="/policies">Policies</Link>
+        <a href="/admin/">Owner workspace</a>
+        <MotionPreference />
+        <a className="footer-up" href="#main-content" onClick={e => {
+          if(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          window.scrollTo(0, 0);
+          focusContent(document.getElementById('main-content'));
+        }}>Back to top <ArrowUp size={16} aria-hidden="true"/></a>
+      </div>
+    </div>
+  </footer>;
 }

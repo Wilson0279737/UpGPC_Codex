@@ -141,3 +141,32 @@ if (pages.get('/').route.robots.includes('noindex')) {
 }
 assert.ok(!sitemapUrls.some(url => url.includes('/__review/')), 'Review fixtures are excluded from discovery.');
 console.log(`Static HTML verified: ${routes.length} documents, ${inventory.length} current products, ${sold.length} sold archives, ${services.pages.length} services, ${sitemapUrls.length} sitemap URLs. CMS values, Product/Offer/Service data, canonicals, private exclusions and 404 routing match.`);
+
+assert.match(pages.get('/').body, /id="welcome-graphics-card"/);
+assert.match(pages.get('/').body, /class="upgrade-signature"/);
+assert.doesNotMatch(pages.get('/').body, /Buying your first gaming PC/);
+assert.doesNotMatch(pages.get('/products').body, /id="buyer-guide-title"/);
+assert.match(pages.get('/experience').body,/id="exploded-view"/);
+assert.match(pages.get('/about').body,/id="before-after"/);
+assert.match(pages.get('/about').body,/id="particle-portrait"/);
+assert.match(pages.get('/visit').body,/id="infinite-zoom"/);
+assert.match(pages.get('/services/repairs').body,/id="repair-inquiry"/);
+if(inventory.length) {
+  assert.match(pages.get('/products').body,/id="compare-pcs"/);
+  assert.match(pages.get('/products').body,/class="compare-toggle"/);
+}
+assert.match(pages.get('/').body,/data-agency-motion="off"/,'Static HTML starts in a nonanimated state.');
+assert.doesNotMatch(pages.get('/').body,/>Explore<\/a>/,'No centralized effects menu.');
+console.log('Contextual effects, buyer guide, inquiry and comparison HTML verified.');
+
+assert.match(pages.get('/visit').body,/hero-storefront-dusk-/,'The visit photo uses an upright responsive asset.');
+
+assert.doesNotMatch(pages.get("/").body, /id="brand-intro"|Enter the Machine/);
+assert.match(pages.get("/").body, /class="rig-stage"/);
+assert.match(pages.get("/").body, /src="\/rig\/assembled.webp"/);
+assert.doesNotMatch(pages.get('/').body,/data-machine-(?:active|progress|scene)|class="machine-status/,'No scroll timeline or stage labels.');
+assert.doesNotMatch(pages.get('/products').body,/id="brand-intro"/,'Product browsing has no startup overlay.');
+assert.doesNotMatch(pages.get('/account').body,/id="brand-intro"/,'Account callbacks have no startup overlay.');
+assert.match(pages.get('/').body,/id="home-showroom"/,'The showroom is available as static content.');
+assert.match(pages.get('/').body,/id="on-the-floor"/,'The inventory handoff is crawlable.');
+assert.doesNotMatch(pages.get('/products').body,/class="home-machine-grid"/,'Machine scene is homepage-only.');

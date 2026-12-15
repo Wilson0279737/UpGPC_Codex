@@ -1,58 +1,97 @@
-import BusinessHours from '../components/BusinessHours';
-import '../components/discovery.css';
-import { ArrowRight, ChevronDown, Mail, MapPin, Phone } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, ChevronDown, Mail, MapPin, Phone } from 'lucide-react';
 import { useId, useState } from 'react';
-import { siteConfig, siteContent } from '../config/site';
+import { Link } from 'react-router-dom';
+import BusinessHours from '../components/BusinessHours';
 import ResponsiveImage from '../components/ui/ResponsiveImage';
+import { siteConfig, siteContent } from '../config/site';
+import './service-desk.css';
 
-const ContactPage = () => {
+export default function ContactPage() {
   const [mapOpen, setMapOpen] = useState(false);
   const mapId = useId();
-
   return (
-    <div className="studio-page">
-      <div className="studio-wrap">
-        <header className="max-w-4xl pb-10 sm:pb-14">
-          <p className="studio-kicker">Talk to a person</p>
-          <h1 className="studio-page-title">{siteContent.contact.title}</h1>
-          <p className="studio-lead max-w-2xl">{siteContent.contact.description}</p>
-        </header>
+    <div className="studio-page studio-wrap service-desk shop-contact desk-columns">
+      <section className="contact-methods" aria-labelledby="contact-heading">
+        <p className="desk-label">
+          {siteConfig.city}, {siteConfig.state}
+        </p>
+        <h1 id="contact-heading">{siteContent.contact.title}</h1>
+        <a className="studio-button" href={siteConfig.phoneHref}>
+          <Phone size={18} aria-hidden="true" />
+          Call {siteConfig.phone}
+        </a>
+        <a href={siteConfig.emailHref} className="contact-line">
+          <Mail size={20} aria-hidden="true" />
+          <span>
+            <small>Email the shop</small>
+            {siteConfig.email}
+          </span>
+          <ArrowUpRight size={20} aria-hidden="true" />
+        </a>
+        <a
+          className="contact-line contact-directions"
+          href={siteConfig.googleMapsUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <MapPin size={20} aria-hidden="true" />
+          <span>
+            <small>Get directions</small>
+            {siteConfig.address}
+          </span>
+          <ArrowUpRight size={20} aria-hidden="true" />
+        </a>
+        <div className="desk-bottom">
+          <Link className="desk-link" to="/visit">
+            Plan your visit
+            <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+          <Link className="desk-link" to="/services/repairs#repair-inquiry">
+            Start a repair inquiry
+            <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        </div>
+      </section>
 
-        <div className="grid gap-8 pb-14 sm:pb-20 lg:grid-cols-[1fr_1.05fr] lg:gap-16">
-          <section aria-label="Contact the shop" className="divide-y divide-purple-300/20 rounded-3xl border border-purple-300/30 bg-purple-950/25 px-6 shadow-xl backdrop-blur-sm sm:px-8">
-            <div className="py-7 sm:py-8">
-              <h2 className="mb-3 flex items-center gap-3 text-sm font-medium text-purple-100"><Phone className="h-4 w-4 text-purple-300" aria-hidden="true" />Call the shop</h2>
-              <a href={siteConfig.phoneHref} className="inline-flex min-h-11 items-center gap-4 text-2xl font-semibold tracking-tight transition-colors hover:text-purple-200 sm:text-3xl">{siteConfig.phone}<ArrowRight className="h-5 w-5" aria-hidden="true" /></a>
-              <p className="mt-3 text-sm leading-relaxed text-purple-100">Ask about a PC, describe a repair, or confirm a time to stop by.</p>
-            </div>
-            <div className="py-7">
-              <h2 className="mb-3 flex items-center gap-3 text-sm font-medium text-purple-100"><Mail className="h-4 w-4 text-purple-300" aria-hidden="true" />Email your question</h2>
-              <a href={siteConfig.emailHref} className="inline-flex min-h-11 max-w-full items-center gap-3 break-all text-lg font-semibold transition-colors hover:text-purple-200 sm:text-xl">{siteConfig.email}<ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" /></a>
-              <p className="mt-3 text-sm leading-relaxed text-purple-100">Include the PC model and symptoms, or tell us your budget and the games you want to play.</p>
-            </div>
-            <div className="py-7">
-              <h2 className="mb-3 flex items-center gap-3 text-sm font-medium text-purple-100"><MapPin className="h-4 w-4 text-purple-300" aria-hidden="true" />Visit in Swartz Creek</h2>
-              <address className="text-xl not-italic font-semibold leading-relaxed">{siteConfig.streetAddress}<br />{siteConfig.city}, {siteConfig.state} {siteConfig.postalCode}</address>
-              <h3 className="mt-5 font-semibold">Opening hours</h3><BusinessHours />
-              <a href={siteConfig.googleMapsUrl} className="studio-inline-link mt-4">Get directions<ArrowRight className="h-4 w-4" aria-hidden="true" /></a>
-            </div>
-          </section>
-
-          <section aria-label="Find the showroom" className="self-start overflow-hidden rounded-3xl border border-purple-300/30 bg-purple-900/20 shadow-xl">
-            <ResponsiveImage src="/optimized/hero-storefront-entry.jpg" alt="The entrance to Upgrade Gaming PCs on Miller Road" sizes="(min-width: 1024px) 48vw, 100vw" className="aspect-[4/3] w-full object-cover" loading="eager" />
-            <div className="p-5 sm:p-6">
-              <button type="button" className="studio-button-secondary w-full justify-between" aria-expanded={mapOpen} aria-controls={mapId} onClick={() => setMapOpen((open) => !open)}>
-                {mapOpen ? 'Hide location map' : 'Show location map'}<ChevronDown className={`h-4 w-4 ${mapOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
-              </button>
-            </div>
-            <div id={mapId} hidden={!mapOpen}>
-              {mapOpen && <iframe src={siteConfig.mapEmbedUrl} title="Map showing the Upgrade Gaming PCs showroom" className="h-80 w-full border-0" loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen />}
-            </div>
-          </section>
+      <div className="contact-location">
+        <ResponsiveImage
+          src="/optimized/hero-storefront-entry.jpg"
+          alt="The entrance to Upgrade Gaming PCs on Miller Road"
+          sizes="(min-width: 880px) 45vw, 100vw"
+          loading="eager"
+        />
+        <p className="desk-copy">{siteConfig.hoursSummary}</p>
+        <details className="desk-fold">
+          <summary>
+            Daily hours
+            <ChevronDown size={18} aria-hidden="true" />
+          </summary>
+          <BusinessHours />
+        </details>
+        <button
+          type="button"
+          className="desk-link"
+          aria-expanded={mapOpen}
+          aria-controls={mapId}
+          onClick={() => setMapOpen((open) => !open)}
+        >
+          <MapPin size={17} aria-hidden="true" />
+          {mapOpen ? 'Hide location map' : 'Show location map'}
+        </button>
+        <div id={mapId} hidden={!mapOpen}>
+          {mapOpen && (
+            <iframe
+              src={siteConfig.mapEmbedUrl}
+              title="Map showing the Upgrade Gaming PCs showroom"
+              width="100%"
+              height="320"
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+              allowFullScreen
+            />
+          )}
         </div>
       </div>
     </div>
   );
-};
-
-export default ContactPage;
+}
