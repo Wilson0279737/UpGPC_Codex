@@ -4,12 +4,14 @@ import { ShopMotionProvider } from './ShopEffects';
 import Footer from './Footer';
 import Header from './Header';
 import SeoManager from './SeoManager';
+import { InventoryContext, useInventoryFeed } from '../config/storeInventory';
 import { focusContent } from '../lib/navigation';
 
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 const Layout = () => {
   const location = useLocation();
+  const inventory = useInventoryFeed(location.pathname === '/' || /^\/(products|account)(\/|$)/.test(location.pathname));
   const navigationType = useNavigationType();
   const previousPath = useRef(location.pathname);
   const previousHash = useRef<string | null>(null);
@@ -76,6 +78,7 @@ const Layout = () => {
   }, [location.pathname]);
 
   return (
+    <InventoryContext.Provider value={inventory}>
     <ShopMotionProvider><div className="min-h-screen">
       <a href="#main-content" className="skip-link">Skip to main content</a>
       <SeoManager />
@@ -88,6 +91,7 @@ const Layout = () => {
       </main>
       <Footer />
     </div></ShopMotionProvider>
+    </InventoryContext.Provider>
   );
 };
 

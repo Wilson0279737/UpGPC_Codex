@@ -4,7 +4,8 @@ import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 import { safeReturnPath } from '../auth/session';
 import { SAVE_INTENT_KEY, decodeSaveIntent, encodeSaveIntent, parseSavePcId } from '../auth/saveIntent';
-import { formatPcPrice, inventory } from '../config/inventory';
+import { formatPcPrice } from '../config/inventory';
+import { useStoreInventory } from '../config/storeInventory';
 import ActionLink from '../components/ui/ActionLink';
 
 const buttonClass = 'studio-button disabled:cursor-wait disabled:opacity-60';
@@ -24,6 +25,7 @@ function GoogleMark() {
 }
 
 export default function AccountPage() {
+  const { inventory } = useStoreInventory();
   const auth = useAuth();
   const [params, setParams] = useSearchParams();
   const [password, setPassword] = useState('');

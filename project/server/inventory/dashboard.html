@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en"><head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Inventory Sync · Upgrade Gaming PCs</title>
+  <link rel="stylesheet" href="/inventory.css"><script defer src="/inventory.js"></script>
+</head>
+<body>
+<header><div class="wrap bar"><strong>UPGRADE <span>GAMING PCs</span></strong><span class="online">This PC</span></div></header>
+<main class="wrap">
+  <div class="bar head"><h1>Inventory sync</h1><a href="http://127.0.0.1:48732/products" target="_blank" rel="noopener">View local storefront ↗</a></div>
+  <p id="welcome" role="status">Open the <b>Inventory Sync</b> shortcut on your Windows desktop to manage this server.</p>
+  <div id="panel" hidden>
+    <section class="summary">
+      <div class="bar"><div><h2 id="targetName">Local preview</h2><p id="timing"></p><p id="delivery"></p></div><button id="sync">Check now</button></div>
+      <div id="issues" role="alert"></div>
+      <div class="stats" id="channels"></div>
+    </section>
+    <h2 class="heading">Listing sources</h2>
+    <p>Sync runs every 30 minutes while this Windows account is signed in and the PC is awake. It never edits your marketplace accounts.</p>
+    <details><summary>eBay <span id="ebayState"></span></summary>
+      <p>Use your <a href="https://developer.ebay.com/my/keys" target="_blank" rel="noreferrer">production developer keys</a>. The seller signs in directly on eBay. Active U.S. listings appear after approval and expire after 90 minutes without a successful check.</p>
+      <form id="ebay" autocomplete="off">
+        <label>App ID (client ID)<input name="clientId" required></label>
+        <label>Cert ID (client secret)<input type="password" name="clientSecret" required></label>
+        <label>Authorization method<select id="method"><option value="consent">Sign in on eBay</option><option value="token">Use an existing seller refresh token</option></select></label>
+        <div id="consent"><label>eBay redirect name (RuName)<input name="ruName" required></label>
+        <p>After deployment, use https://upgradegamingpcs.com/ebay-approval.html as your accepted URL. See the <a href="https://developer.ebay.com/develop/guides/sell/authorization" target="_blank" rel="noreferrer">eBay OAuth guide</a> for setup.</p></div>
+        <label id="token" hidden>Seller OAuth refresh token<input type="password" name="refreshToken"></label>
+        <button id="ebayButton">Prepare sign-in</button>
+      </form>
+      <form id="approval" autocomplete="off" hidden>
+        <p><a id="approveLink" target="_blank" rel="noreferrer">Sign in on eBay and approve access ↗</a></p>
+        <label>Paste the complete address after approval here right away<input type="password" name="callbackUrl" required></label>
+        <button>Finish connecting eBay</button>
+      </form>
+      <button class="secondary" data-disconnect="ebay" hidden>Disconnect eBay</button>
+    </details>
+    <details open><summary>Facebook Marketplace <span id="fbState"></span></summary>
+      <p>Personal Marketplace profiles have no public listing feed. Open <a href="https://www.facebook.com/marketplace/profile/100086538835294/" target="_blank" rel="noreferrer">your profile ↗</a> and verify the status and price before saving. Each available listing expires after seven days without confirmation.</p>
+      <div id="manual">
+        <div id="pcs"></div>
+        <form id="facebook">
+          <label>Listing link<input type="url" name="url" placeholder="https://www.facebook.com/marketplace/item/…" required></label>
+          <label>Status<select id="fbStatus" name="status"><option value="available">Available</option><option value="pending">Pending</option><option value="sold">Sold</option><option value="removed">Removed</option></select></label>
+          <div id="available">
+            <label>Listing title<input name="title" maxlength="256" required></label>
+            <label>Price in USD<input type="number" min="0" max="10000000" step="0.01" name="price" required></label>
+          </div>
+          <button>Save listing status</button>
+        </form>
+      </div>
+      <h3>Automatic file import</h3>
+      <p>If an authorized inventory tool exports a complete feed, have it replace the file below every time stock changes. Each new export replaces all manually tracked Facebook entries.</p>
+      <code id="feed"></code><button class="secondary" id="watch"></button>
+    </details>
+    <details><summary>Meta business catalog <span id="catalogState"></span></summary>
+      <p>Connect only if your inventory lives in Commerce Manager. Published, in-stock products use the catalog’s links and appear separately from personal Marketplace ads.</p>
+      <form id="catalog" autocomplete="off">
+        <label>Catalog ID<input name="catalogId" pattern="[0-9]+" required></label>
+        <label>Token with catalog access<input type="password" name="accessToken" required></label>
+        <button>Verify and connect catalog</button>
+      </form>
+      <button class="secondary" data-disconnect="catalog" hidden>Disconnect catalog</button>
+    </details>
+    <h2 class="heading">Website connection</h2>
+    <details><summary>Netlify delivery <span id="deliveryState"></span></summary>
+      <p>Deploy the inventory update first. The shop’s code includes this installation’s public keys. If this PC is replaced, set the new keys in Netlify’s Functions environment and redeploy. Keep marketplace credentials on this computer.</p>
+      <label>INVENTORY_PREVIEW_PUBLIC_KEY<input id="previewKey" readonly></label>
+      <label>INVENTORY_PUBLIC_KEY<input id="productionKey" readonly></label>
+      <form id="target"><label>Send inventory to<select id="destination"><option value="">Local preview only</option><option value="preview">Netlify Deploy Preview</option><option value="https://upgradegamingpcs.com">Live upgradegamingpcs.com</option></select></label>
+        <label id="previewUrl" hidden>Preview origin<input type="url" name="preview" placeholder="https://deploy-preview-123--website3-2.netlify.app"></label>
+        <p>Enabling delivery sends current and subsequent updates. Turning it off stops future sends. Previously sent listings expire on their own schedule.</p>
+        <button>Save destination</button>
+      </form>
+    </details>
+    <div class="bar foot"><p>Credentials are encrypted for this Windows account.</p><button class="secondary" id="logout">Lock dashboard</button></div>
+  </div>
+  <div role="status" id="notice" hidden></div>
+</main></body></html>

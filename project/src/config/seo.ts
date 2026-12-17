@@ -106,10 +106,11 @@ function productSchema(product: ListedProduct, pageUrl: string): StructuredData 
   };
 }
 
-export function getPageSeo(path: string, options: { preview?: boolean } = {}): PageSeo {
+export function getPageSeo(path: string, options: { preview?: boolean; products?: ListedProduct[] } = {}): PageSeo {
   const pathname = normalizePathname(path);
   const preview = options.preview ?? import.meta.env.VITE_SITE_NOINDEX === 'true';
-  const product = [...inventory, ...soldInventory].find(item => productPath(item) === pathname);
+  const product = [...(options.products ?? inventory), ...soldInventory].find(item => productPath(item) === pathname);
+  const unavailable = !product && inventory.some(item => productPath(item) === pathname);
   const service = servicePages.find(item => `/services/${item.slug}` === pathname);
   const basics: Record<string, { title: string; description: string; image?: string; imageAlt?: string }> = {
     '/': {
@@ -132,6 +133,9 @@ export function getPageSeo(path: string, options: { preview?: boolean } = {}): P
     description: `${product.description} ${product.status === 'sold' ? 'Previously sold; no longer available.' : `${formatPcPrice(product.price)}. ${product.status === 'reserved' ? 'Reserved; contact the shop about availability.' : `Available at our ${siteConfig.city} showroom.`}`}`,
     image: product.image,
     imageAlt: product.imageAlt || product.title,
+  } : unavailable ? {
+    title: 'PC listing unavailable',
+    description: 'This PC is not currently listed. Browse available PCs or contact the shop about similar systems.',
   } : service ? {
     title: service.title,
     description: service.description,
@@ -139,7 +143,7 @@ export function getPageSeo(path: string, options: { preview?: boolean } = {}): P
     imageAlt: `Inside ${siteConfig.name}`,
   } : basics[pathname];
   const found = Boolean(meta);
-  const indexable = found && pathname !== '/account' && product?.status !== 'sold';
+  const indexable = found && !unavailable && pathname !== '/account' && product?.status !== 'sold';
   const title = `${meta?.title || 'Page Not Found'} | ${siteConfig.name}`;
   const description = meta?.description || `This page could not be found. Browse current PCs, services, or contact ${siteConfig.name}.`;
   const image = absoluteUrl(meta?.image || siteConfig.defaultSocialImagePath);

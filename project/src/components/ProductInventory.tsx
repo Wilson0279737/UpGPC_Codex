@@ -4,7 +4,8 @@ import { comparisonProducts, toggleComparison, MAX_COMPARE } from '../lib/compar
 import { ArrowDown, ArrowUpRight, ChevronDown, Columns2, Gamepad2, LayoutGrid, Monitor, Search, SearchX, SlidersHorizontal, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { inventory, formatPcPrice, type ListedProduct } from '../config/inventory';
+import { formatPcPrice, type ListedProduct } from '../config/inventory';
+import { useStoreInventory } from '../config/storeInventory';
 import { searchProducts } from '../lib/inventory.mjs';
 import { siteConfig, siteContent } from '../config/site';
 import ProductCard from './ProductCard';
@@ -18,9 +19,10 @@ const categories = [
   { value: 'gaming', label: 'Gaming', Icon: Gamepad2 },
   { value: 'everyday', label: 'Everyday', Icon: Monitor },
 ];
-const hasReserved = inventory.some(pc => pc.status === 'reserved');
 
 export default function ProductInventory() {
+  const { inventory, facebookCheckedAt } = useStoreInventory();
+  const hasReserved = inventory.some(pc => pc.status === 'reserved');
   const [params] = useSearchParams();
   const searchRef = useRef<HTMLInputElement>(null);
   const location = useLocation();
@@ -138,6 +140,7 @@ export default function ProductInventory() {
         {products.length === 0 ? <div className="inventory-empty"><SearchX size={32} aria-hidden="true" /><h2>No PCs match these filters.</h2><button type="button" className="pc-action pc-action--primary" onClick={resetFilters}>Show all current PCs</button></div>
           : <div className="pc-grid">{products.map(product => <ProductCard key={product.id} product={product} onDetails={openDetails} onCompare={()=>toggle(product.id)} compared={comparison.includes(product.id)} compareDisabled={compared.length>=MAX_COMPARE&&!comparison.includes(product.id)} />)}</div>}
         <ComparisonTray products={compared} remove={toggle} clear={()=>setComparison([])} />
+        {facebookCheckedAt && <p className="mt-4 text-sm text-slate-600">Latest Marketplace update <time dateTime={facebookCheckedAt}>{new Date(facebookCheckedAt).toLocaleString()}</time></p>}
         <p className="inventory-footnote"><a href={siteConfig.phoneHref}>Ask about a custom build<ArrowUpRight size={14} aria-hidden="true" /></a></p>
       </>}
     </div>

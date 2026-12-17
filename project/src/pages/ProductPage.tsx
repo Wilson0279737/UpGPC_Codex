@@ -3,7 +3,8 @@ import { useRecordView } from '../components/recent';
 import ProductPhoto from '../components/ProductPhoto';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowUpRight, Mail, Monitor, Phone } from 'lucide-react';
-import { conditionLabel, formatPcPrice, inventory, productPath, soldInventory } from '../config/inventory';
+import { conditionLabel, formatPcPrice, inventory as cmsInventory, productPath, soldInventory } from '../config/inventory';
+import { useStoreInventory } from '../config/storeInventory';
 import { siteConfig, siteContent } from '../config/site';
 import ProductSpecs from '../components/ProductSpecs';
 import SavePcButton from '../components/SavePcButton';
@@ -14,9 +15,19 @@ import '../components/discovery.css';
 const dateFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
 
 export default function ProductPage() {
+  const { inventory } = useStoreInventory();
   const { productId } = useParams();
   const product = [...inventory, ...soldInventory].find(pc => pc.id === productId);
   useRecordView(product);
+  if (!product && cmsInventory.some(pc => pc.id === productId)) {
+    return <section className="studio-page studio-wrap">
+      <h1 className="studio-page-title">This PC isn’t currently listed.</h1>
+      <div className="agency-actions">
+        <Link className="studio-button" to="/products">Shop available PCs</Link>
+        <Link className="studio-button-secondary" to="/contact">Ask about similar PCs</Link>
+      </div>
+    </section>;
+  }
   if (!product) return <NotFoundPage />;
   const sold = product.status === 'sold';
   const reserved = product.status === 'reserved';

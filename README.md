@@ -1,5 +1,7 @@
 # Upgrade Gaming PCs
 
+See [Inventory Sync](docs/INVENTORY-SYNC.md) for the Windows server, seller authorization, local preview, website delivery and how to stop syncing.
+
 Website: [upgradegamingpcs.com](https://upgradegamingpcs.com)
 
 The current app is in `project/`. It uses React 18, TypeScript, Vite 6.4, Tailwind, and React Router. Routes are `/`, `/services`, `/products`, `/about`, and `/contact`. The nested `project/Site1.0/project/` folder contains an older copy. The owner editor is at `/admin/`, with a browser-only practice editor at `/admin/demo.html`.

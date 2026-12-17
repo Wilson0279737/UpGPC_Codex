@@ -37,6 +37,8 @@ jobs:
         run: npm run test:auth
       - name: Check product comparisons
         run: npm run test:compare
+      - name: Check inventory import and delivery
+        run: npm run test:inventory
       - name: Check intro timing and fail-open behavior
         run: npm run test:motion
       - name: Report dependency advisories (runtime and development)
@@ -47,6 +49,8 @@ jobs:
         run: npx playwright install --with-deps chromium firefox webkit
       - name: Run storefront browser QA
         run: npm run test:browser
+      - name: Check inventory in a browser
+        run: node tests/inventory-browser.mjs
       - name: Save QA report and screenshots
         if: always()
         uses: actions/upload-artifact@v4

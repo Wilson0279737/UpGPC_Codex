@@ -6,12 +6,12 @@ import { inventory, type ListedProduct } from '../config/inventory';
 const key = 'upgrade-recent-pcs';
 export const recentEvent = 'upgrade:recent-changed';
 
-export function readRecent() {
+export function readRecent(products = inventory) {
   try {
     const ids: unknown = JSON.parse(sessionStorage.getItem(key) || '[]');
     if (Array.isArray(ids)) {
       return Array.from(new Set(ids)).slice(0, 4)
-        .map(id => inventory.find(pc => pc.id === id))
+        .map(id => products.find(pc => pc.id === id))
         .filter((pc): pc is ListedProduct => Boolean(pc));
     }
   } catch { /* No browsing history is required for shopping. */ }
@@ -24,12 +24,13 @@ export function clearRecent() {
 }
 
 export function useRecordView(product?: ListedProduct) {
+  const id = product?.status === 'sold' ? undefined : product?.id;
   useEffect(() => {
-    if (!product || product.status === 'sold') return;
+    if (!id) return;
     try {
-      const ids = readRecent().map(pc => pc.id).filter(id => id !== product.id);
-      sessionStorage.setItem(key, JSON.stringify([product.id, ...ids].slice(0, 4)));
+      const ids = readRecent().map(pc => pc.id).filter(previous => previous !== id);
+      sessionStorage.setItem(key, JSON.stringify([id, ...ids].slice(0, 4)));
       window.dispatchEvent(new Event(recentEvent));
     } catch { /* Storage is optional. */ }
-  }, [product]);
+  }, [id]);
 }
