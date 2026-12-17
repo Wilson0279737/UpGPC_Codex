@@ -1,12 +1,14 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { getPageSeo, renderPageHead } from '../config/seo';
+import { useStoreInventory } from '../config/storeInventory';
 
 /** Keep client navigation in sync with the metadata delivered in the HTML. */
 export default function SeoManager() {
+  const { inventory } = useStoreInventory();
   const location = useLocation();
   useEffect(() => {
-    const metadata = getPageSeo(location.pathname);
+    const metadata = getPageSeo(location.pathname, { products: inventory });
     const template = document.createElement('template');
     template.innerHTML = renderPageHead(metadata);
     document.title = metadata.title;
@@ -23,6 +25,6 @@ export default function SeoManager() {
       document.head.querySelector('meta[property="og:url"]')?.remove();
     }
     if (!metadata.structuredData) document.head.querySelector('script[data-seo="structured-data"]')?.remove();
-  }, [location.pathname]);
+  }, [location.pathname, inventory]);
   return null;
 }

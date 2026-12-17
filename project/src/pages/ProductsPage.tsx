@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { soldInventory } from '../config/inventory';
 import ProductInventory from '../components/ProductInventory';
+import MarketplaceInventory from '../components/MarketplaceInventory';
 import RecentPCs from '../components/RecentPCs';
 const SoldProductInventory = lazy(() => import('../components/SoldProductInventory'));
 import '../components/product-cards.css';
@@ -39,6 +40,7 @@ export default function ProductsPage() {
       <p>{siteContent.inventory.description}</p>
     </header>
     <ProductInventory />
+    <MarketplaceInventory />
     <RecentPCs />
     {soldInventory.length > 0 && <div className="studio-archive-wrap studio-container">
       <details id="sold-pcs" className="studio-archive" open={archiveOpen} onToggle={event => setArchiveOpen(event.currentTarget.open)}>

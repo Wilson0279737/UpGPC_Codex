@@ -2,18 +2,20 @@ import { useEffect, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { productPath, type ListedProduct } from '../config/inventory';
+import { useStoreInventory } from '../config/storeInventory';
 import Price from './Price';
 import { clearRecent, readRecent, recentEvent } from './recent';
 import './product-cards.css';
 
 export default function RecentPCs() {
+  const { inventory } = useStoreInventory();
   const [recent, setRecent] = useState<ListedProduct[]>([]);
   useEffect(() => {
-    const sync = () => setRecent(readRecent());
+    const sync = () => setRecent(readRecent(inventory));
     sync();
     window.addEventListener(recentEvent, sync);
     return () => window.removeEventListener(recentEvent, sync);
-  }, []);
+  }, [inventory]);
   if (!recent.length) return null;
   return <section className="recent-pcs studio-container" aria-label="Recently viewed PCs">
     <div className="recent-header">

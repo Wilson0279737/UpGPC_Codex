@@ -1,72 +1,75 @@
+import { useState } from 'react';
+import { ArrowUpRight, ImageOff } from 'lucide-react';
+import { useStoreInventory, type Channel, type Listing } from '../config/storeInventory';
 import { siteConfig } from '../config/site';
-import { ExternalLink, Gamepad2, Monitor, MousePointer2 } from 'lucide-react';
-import ActionLink from './ui/ActionLink';
-import PanelFrame from './ui/PanelFrame';
-import SectionHeader from './ui/SectionHeader';
-import { cardClass, iconBadgeClass } from './ui/siteStyles';
 
-const marketplaceUrl = siteConfig.marketplaceUrl;
+const labels = { ebay: 'eBay', facebook: 'Facebook Marketplace', catalog: 'Meta business catalog' };
 
-const categories = [
-  {
-    title: 'Gaming PCs',
-    description: 'Compare listed systems and contact the shop about the games you play and your budget.',
-    icon: Gamepad2,
-  },
-  {
-    title: 'Monitors',
-    description: 'Browse display options alongside the systems they pair well with.',
-    icon: Monitor,
-  },
-  {
-    title: 'Peripherals',
-    description: 'Check what is currently listed for keyboards, mice, and other desk setup essentials.',
-    icon: MousePointer2,
-  },
-];
-
-const MarketplaceInventory = () => {
+function ListingCard({ source, item }: { source: Channel; item: Listing }) {
+  const [failedImage, setFailedImage] = useState('');
+  const destination = source === 'catalog' ? new URL(item.url).hostname : labels[source];
   return (
-    <section className="relative py-14 sm:py-16">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <PanelFrame label="Marketplace listings" innerClassName="grid gap-6 sm:gap-8 lg:grid-cols-[1.1fr_0.9fr]">
-          <div>
-            <SectionHeader
-              eyebrow="Facebook Marketplace Inventory"
-              title="Browse more PCs and setup essentials on Marketplace"
-              description="See the shop's current Marketplace listings, then get in touch to confirm availability, ask a question, or arrange an in-store look."
+    <li className="min-w-0">
+      <a
+        href={item.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--studio-line)] bg-white [overflow-wrap:anywhere] hover:border-[var(--studio-accent)]"
+      >
+        <div className="relative flex aspect-[4/3] items-center justify-center bg-[var(--studio-surface)]">
+          {item.image && item.image !== failedImage ? (
+            <img
+              src={item.image} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
+              className="absolute inset-0 h-full w-full object-contain" onError={event => setFailedImage(event.currentTarget.src)}
             />
-
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <ActionLink href={marketplaceUrl} external className="w-full sm:w-auto">
-                <span>Open Marketplace Profile</span>
-                <ExternalLink className="h-5 w-5" />
-              </ActionLink>
-              <ActionLink to="/contact" variant="secondary" className="w-full sm:w-auto">
-                Ask about a listing
-              </ActionLink>
-            </div>
+          ) : (
+            <span className="inline-flex items-center gap-2 text-sm text-slate-600">
+              <ImageOff className="h-5 w-5" aria-hidden="true" /> Photo unavailable
+            </span>
+          )}
+        </div>
+        <div className="flex flex-1 flex-col gap-3 p-5">
+          <h3 className="text-lg font-semibold leading-snug">{item.title}</h3>
+          <div className="mt-auto">
+            {item.auction === true ? (
+              <p className="font-semibold">Auction</p>
+            ) : typeof item.price === 'string' && item.price && (
+              <p className="text-xl font-bold">{item.price}</p>
+            )}
+            <span className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-[var(--studio-accent)]">
+              View on {destination} <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+            </span>
           </div>
-
-          <div className="grid gap-4">
-            {categories.map((category) => {
-              const Icon = category.icon;
-
-              return (
-                <article key={category.title} className={cardClass}>
-                  <div className={iconBadgeClass}>
-                    <Icon className="h-6 w-6" />
-                  </div>
-                  <h3 className="mt-4 text-lg font-semibold text-white sm:text-xl">{category.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-purple-100 sm:text-base">{category.description}</p>
-                </article>
-              );
-            })}
-          </div>
-        </PanelFrame>
-      </div>
-    </section>
+        </div>
+      </a>
+    </li>
   );
-};
+}
 
-export default MarketplaceInventory;
+export default function MarketplaceInventory() {
+  const { sources, facebookManaged } = useStoreInventory();
+  if (!sources.length && !facebookManaged) return null;
+  return (
+    <div id="marketplace-listings" className="studio-container pb-10">
+      {sources.map(({ source, checkedAt, items }) => (
+        <section key={source} aria-label={labels[source]} className="mb-8 border-t border-[var(--studio-line)] pt-6">
+          <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-2xl font-bold tracking-tight">{labels[source]}</h2>
+            <p className="text-sm text-slate-600">
+              {source === 'facebook' ? 'Latest update' : 'Last checked'} <time dateTime={checkedAt}>{new Date(checkedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time>
+            </p>
+          </div>
+          <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {items.map(item => <ListingCard key={item.id} source={source} item={item} />)}
+          </ul>
+        </section>
+      ))}
+      <div className="flex flex-wrap gap-x-6">
+        <a className="studio-inline-link" href={siteConfig.marketplaceUrl} target="_blank" rel="noopener noreferrer">
+          Facebook Marketplace profile <ArrowUpRight size={17} aria-hidden="true" />
+        </a>
+        <a className="studio-inline-link" href={siteConfig.phoneHref}>Call to confirm stock</a>
+      </div>
+    </div>
+  );
+}

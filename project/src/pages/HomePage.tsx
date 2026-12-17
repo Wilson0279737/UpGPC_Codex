@@ -4,7 +4,8 @@ import { Link } from 'react-router-dom';
 import Hero from '../components/Hero';
 import { useShopMotion } from '../components/experience/useExperienceMotion';
 import ResponsiveImage from '../components/ui/ResponsiveImage';
-import { inventory, productPath } from '../config/inventory';
+import { productPath } from '../config/inventory';
+import { useStoreInventory } from '../config/storeInventory';
 import { siteConfig, siteContent } from '../config/site';
 import './floor.css';
 import Price from '../components/Price';
@@ -96,6 +97,7 @@ function Showroom() {
 }
 
 export default function HomePage() {
+  const { inventory } = useStoreInventory();
   const featured = [...inventory]
     .sort((a, b) => Number(a.status === 'reserved') - Number(b.status === 'reserved'))
     .slice(0, 4);
